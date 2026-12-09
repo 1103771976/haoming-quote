@@ -13,10 +13,13 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" data-page-node-id="lA6umIH4oQ5ea2O0DpqzJX">
 <meta http-equiv="Pragma" content="no-cache" data-page-node-id="b0due8yF6BQpDCISOVuujV">
 <meta http-equiv="Expires" content="0" data-page-node-id="SJov3DgZYG75gHyhcgKHZF">
-<!-- [v5.6.30·2026-11-04 报价卡渲染修复] displayResults 补调 buildPriceOverview（瓦片/异形算价后占位残留根因）+_placeholder 占位卡兼容——渲染层，算价公式零改动
+<!-- [v5.6.67·2026-12-09 毛坯利用率卡显示层回退·闸Tf7gg31] 默认库存坯（64*54*36/34）时 __stockBlankUsed 无值：通用毛坯卡规格回退读 stockBlock 实际坯、三轴出刀回退读 knife1/2/3（与灵枢 engine_core getStockDisplayMeta 的 fallback 同义），消除「无法排刀/产品尺寸超过毛坯」误报与 Wundefined/Hundefined——纯显示层，算价公式/刀厚/五条路线零改动
+     [v5.6.66·2026-12-09 UI美化完善·闸Tf6a36i] 主色--blue #6699cc→#395886（白底对比度2.79→7.11:1，同步-dark/-bg/-ring）+ --ui-blue #5f8fc2→#395886（选中态白字3.39→7.11）+ 圆角--radius 6→8px（对齐硬编码主流，6px元素64→8）+ 牌号选中态价格白字.6→.92 + .sep #ccc→#6b7280 + toast警告#b87333→#8a5626——纯样式层，算价公式/五路线/HTML结构/JS逻辑零改动；对拍方块/圆片/圆环三形状逐字一致，375/430/768三尺寸无横向溢出，同状态文字对比度不达标95→8处
+     [v5.6.65·2026-12-09 UI轻度美化·闸Tf4w7yi] L32 --sub2 #bbb→#6b7280（白底对比度1.71→4.83:1）+ L326/L1011 牌号价格.gp 10px→12px——纯样式层，HTML结构/JS逻辑/算价公式与五条路线零改动；对拍 20*10*2 N52 NI 500片 改前后通用毛坯¥1.6780、合适坯¥1.5618 逐字一致
+     [v5.6.30·2026-11-04 报价卡渲染修复] displayResults 补调 buildPriceOverview（瓦片/异形算价后占位残留根因）+_placeholder 占位卡兼容——渲染层，算价公式零改动
      [v5.6.29·2026-11-04 清场文案场景化] L7181占位+L10462/L10477正则+clearResults(reason)——仅文案/提示层，算价公式零改动
      [v5.6.28·2026-10-28 两档制阶段7] 合适坯双候选+极限提示+A1瓦片恒择优+B1批量档读stockBlock实际值+cyl引用修复(L7041 _cylCand恒null)——算价公式零改动 -->
-<title>昊铭磁材报价计算工具 v5.6.60</title>
+<title>昊铭磁材报价计算工具 v5.6.67</title>
 <style>
 /* ===== 移动端浏览器适配 ===== */
 @viewport { width: device-width; zoom: 1; }
@@ -25,16 +28,16 @@ html { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
 /* ===== Design Tokens — 对齐 MEMORY 视觉规范库 ===== */
 :root {
   /* 功能色：3种，不超 */
-  --blue: #6699cc; --blue-dark: #5588b5; --blue-light: #88bbdd;
-  --blue-bg: rgba(102,153,204,.08); --blue-ring: rgba(102,153,204,.15);
+  --blue: #395886; --blue-dark: #2d4670; --blue-light: #88bbdd;
+  --blue-bg: rgba(57,88,134,.08); --blue-ring: rgba(57,88,134,.15);
   --success: #007d60; --warn: #dd9966; --danger: #c84a4a;
   /* 正文色 */
-  --text: #2a3342; --text2: #596577; --sub: #596577; --sub2: #bbb;
+  --text: #2a3342; --text2: #596577; --sub: #596577; --sub2: #6b7280;
   /* 表面 */
   --card-bg: #fff; --input-bg: #fff;
   --border: #e0e0e0; --border-light: #eee;
-  /* 几何 — 全局圆角6px */
-  --radius: 6px; --radius-sm: 6px; --radius-xs: 6px;
+  /* 几何 — 全局圆角8px（对齐硬编码主流值，原6px） */
+  --radius: 8px; --radius-sm: 8px; --radius-xs: 8px;
   /* 阴影 — 极简 */
   --shadow-card: 0 1px 3px rgba(0,0,0,.06);
   --shadow-elevated: 0 2px 8px rgba(0,0,0,.08);
@@ -67,8 +70,8 @@ html { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
   --ui-shadow-elevated: 0 12px 40px rgba(0,0,0,.08);
 
   /* 莫兰迪功能色 — 柔和低饱和 */
-  --ui-blue: #5f8fc2;
-  --ui-blue-bg: rgba(95,143,194,.07);
+  --ui-blue: #395886;
+  --ui-blue-bg: rgba(57,88,134,.07);
   --ui-green: #72b384;
   --ui-green-bg: rgba(114,179,132,.07);
   --ui-orange: #cd9869;
@@ -189,7 +192,7 @@ html { overflow-x: clip; width: 100%; max-width: 100vw; }
   transition: border-color .2s ease;
 }
 .f-row input:focus, .f-row select:focus {
-  border-color: var(--blue); box-shadow: 0 0 0 1px rgba(102,153,204,.25);
+  border-color: var(--blue); box-shadow: 0 0 0 1px rgba(57,88,134,.25);
 }
 .f-row:focus-within label { color: var(--blue); }
 input[type="number"]::-webkit-inner-spin-button,
@@ -202,7 +205,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .f-row .w-sm  { width: 68px; }
 .f-row .w-md  { width: 100px; }
 .f-row .w-lg  { width: 130px; }
-.f-row .sep   { color: #ccc; font-size: var(--ui-font-small); font-weight: 300; line-height:1; }
+.f-row .sep   { color: #6b7280; font-size: var(--ui-font-small); font-weight: 300; line-height:1; }
 .f-row .unit  { font-size: var(--ui-font-small); color: var(--sub2); white-space: nowrap; }
 
 /* 加工费面板 — 风格对齐 f-row */
@@ -212,7 +215,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .qr-set-btn:hover { background:var(--blue); color:#fff; border-color:var(--blue); }
 .qr-set-hint { font-size:var(--ui-font-small); color:var(--sub2); margin-left:8px; }
 .qr-modal-input { width:72px; height:30px; padding:4px 6px; border:1px solid var(--border); border-radius:var(--radius); font-size:var(--fs-aux); font-family:inherit; text-align:center; background:var(--input-bg); color:var(--text); outline:none; box-sizing:border-box; }
-.qr-modal-input:focus { border-color:var(--blue); box-shadow:0 0 0 1px rgba(102,153,204,.25); }
+.qr-modal-input:focus { border-color:var(--blue); box-shadow:0 0 0 1px rgba(57,88,134,.25); }
 .qr-modal-row { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:var(--fs-aux); color:var(--text); padding:4px 0; min-height:30px; }
 .qr-modal-row > span:first-child { flex:1; min-width:0; }
 .qr-modal-row .qr-modal-unit { color:var(--sub); font-size:var(--ui-font-small); margin-left:6px; }
@@ -232,7 +235,7 @@ input[type="number"] { -moz-appearance: textfield; }
   background: rgba(255,255,255,.6); color: var(--text);
   transition: all .2s ease; letter-spacing: .01em;
 }
-.pf-price:focus, .pf-num:focus { border-color:#6699cc; box-shadow:0 0 0 2px rgba(102,153,204,.15); background:rgba(255,255,255,.9); }
+.pf-price:focus, .pf-num:focus { border-color:#395886; box-shadow:0 0 0 2px rgba(57,88,134,.15); background:rgba(255,255,255,.9); }
 .pf-price { width:54px; text-align:right; }
 .pf-price::placeholder { color:var(--sub2); }
 .pf-num { width:38px; text-align:center; }
@@ -323,9 +326,9 @@ input[type="number"] { -moz-appearance: textfield; }
   background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 600;
   box-shadow: 0 2px 8px rgba(74,109,151,.22);
 }
-.grade-chip .gp { display: block; font-size: 10px; color: var(--sub); margin-top: 1px; font-weight: 400; }
+.grade-chip .gp { display: block; font-size: 12px; color: var(--sub); margin-top: 1px; font-weight: 400; }
 .grade-chip .gp-ov { color: var(--blue); font-weight: 600; }
-.grade-chip.active .gp { color: rgba(255,255,255,.6); }
+.grade-chip.active .gp { color: rgba(255,255,255,.92); }
 .grade-chip.active .gp-ov { color: #fff; }
 
 /* ===== Result Cards ===== */
@@ -787,7 +790,7 @@ body.adv-collapsed .adv-item { display: none; }
 .cyl-grade-chip:hover { border-color: var(--blue); background: var(--blue-bg); }
 .cyl-grade-chip.active { background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 600; }
 .cyl-grade-chip .cp { display: block; font-size: 10px; color: var(--sub); margin-top: 1px; }
-.cyl-grade-chip.active .cp { color: rgba(255,255,255,.6); }
+.cyl-grade-chip.active .cp { color: rgba(255,255,255,.92); }
 /* 二级：等级系列标签 */
 .cyl-series-tab {
   padding: 3px 10px; border-radius: var(--ui-radius-sm); font-size: 12px; font-weight: 500;
@@ -940,7 +943,7 @@ body {
 }
 .shape-tab.active {
   background: var(--ui-blue); color: #fff;
-  box-shadow: 0 2px 6px rgba(95,143,194,.25);
+  box-shadow: 0 2px 6px rgba(57,88,134,.25);
 }
 
 /* ===== 圆片/瓦片/大小头专区 — 玻璃背景 ===== */
@@ -1006,11 +1009,11 @@ body {
 .grade-chip.active {
   background: var(--ui-blue); color: #fff;
   border-color: var(--ui-blue);
-  box-shadow: 0 2px 8px rgba(95,143,194,.22) !important;
+  box-shadow: 0 2px 8px rgba(57,88,134,.22) !important;
 }
-.grade-chip .gp { display: block; font-size: 10px; color: var(--sub2); margin-top: 1px; font-weight: 400; }
+.grade-chip .gp { display: block; font-size: 12px; color: var(--sub2); margin-top: 1px; font-weight: 400; }
 .grade-chip .gp-ov { color: var(--blue); font-weight: 600; }
-.grade-chip.active .gp { color: rgba(255,255,255,.6); }
+.grade-chip.active .gp { color: rgba(255,255,255,.92); }
 .grade-chip.active .gp-ov { color: #fff; }
 
 /* ===== 毛坯/出刀区 — 分割线玻璃化 ===== */
@@ -1139,7 +1142,7 @@ body {
   box-shadow: var(--ui-shadow-elevated) !important;
 }
 .quote-card.highlight {
-  background: linear-gradient(135deg, rgba(95,143,194,.08), rgba(255,255,255,.75)) !important;
+  background: linear-gradient(135deg, rgba(57,88,134,.08), rgba(255,255,255,.75)) !important;
   border-color: var(--ui-blue) !important;
 }
 .po-value.price {
@@ -1219,7 +1222,7 @@ body {
 }
 .triple .pan.best {
   border-color: var(--ui-blue);
-  background: linear-gradient(135deg, rgba(95,143,194,.06), rgba(255,255,255,.75));
+  background: linear-gradient(135deg, rgba(57,88,134,.06), rgba(255,255,255,.75));
 }
 .triple .pan .pan-head {
   font-weight: 500;
@@ -1418,7 +1421,7 @@ body {
   transition: background var(--ui-transition), color var(--ui-transition), box-shadow var(--ui-transition);
 }
 .shape-tab:hover {
-  box-shadow: 0 2px 8px rgba(95,143,194,.12);
+  box-shadow: 0 2px 8px rgba(57,88,134,.12);
 }
 
 /* 牌号芯片 — 选中态弹性 */
@@ -1878,7 +1881,7 @@ body { color: var(--text); font-size: 13px; font-weight: 400; line-height: 1.48;
   border-radius: var(--radius); height: 35px; box-sizing: border-box;
   transition: border-color .2s ease; user-select: none; outline: none;
 }
-.custom-select:focus { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(102,153,204,.25); }
+.custom-select:focus { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(57,88,134,.25); }
 .custom-select-label {
   display: block; padding: 0 28px 0 8px; font-size: var(--fs-aux);
   color: var(--text); font-family: inherit; line-height: 35px;
@@ -1903,7 +1906,7 @@ body { color: var(--text); font-size: 13px; font-weight: 400; line-height: 1.48;
   cursor: pointer; transition: background .15s ease;
 }
 .custom-select-options div:hover { background: var(--blue-bg); }
-.custom-select-options div.selected { color: var(--blue); font-weight: 600; background: rgba(102,153,204,.06); }
+.custom-select-options div.selected { color: var(--blue); font-weight: 600; background: rgba(57,88,134,.06); }
 
 
 /* ===== 智能识别栏精简 ===== */
@@ -2091,7 +2094,7 @@ body { color: var(--text); font-size: 13px; font-weight: 400; line-height: 1.48;
   <div class="logo" data-page-node-id="ylNhH7noqgLThFYkQItJPe">
     <div class="icon" data-page-node-id="IK7HOjdPssHBWI2vby8gyp"><svg width="30" height="30" viewBox="0 0 30 30" data-page-node-id="DGnpDk7bPourF5dCvxJ8bX"><defs data-page-node-id="dcCCWcer9gq0cUj6HEJWCn"><linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1" data-page-node-id="UWkEgrZiZ8SSyqCNATcOkM"><stop offset="0" stop-color="#25517d" data-page-node-id="lQxgmsBgFKMyNXCTetAuMG"/><stop offset="1" stop-color="#1a3c5e" data-page-node-id="Iyc5wzFvKiXuKZQYp16Z8g"/></linearGradient></defs><rect x="0.5" y="0.5" width="29" height="29" rx="8" fill="url(#logoGrad)" stroke="rgba(255,255,255,.14)" stroke-width="0.75" data-page-node-id="ZZ2ZDLsjixOmx9x9PqWHsV"/><circle cx="15" cy="15" r="8.5" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="1.6" data-page-node-id="3S9BUVpYosJmBybRBjNt3R"/><line x1="15" y1="6.5" x2="15" y2="23.5" stroke="rgba(255,255,255,.92)" stroke-width="1.6" data-page-node-id="j44TwGtwVOeHJQnXKgoZcV"/><path d="M15 6.5 A8.5 8.5 0 0 1 15 23.5" fill="rgba(255,255,255,.16)" data-page-node-id="OykzW2DXOoyCLji0yeFeNJ"/><path d="M4.5 15 A10.5 10.5 0 0 1 25.5 15" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1" stroke-linecap="round" data-page-node-id="POZl2W02XWN8FQYNyB8LKP"/><path d="M4.5 15 A10.5 10.5 0 0 0 25.5 15" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1" stroke-linecap="round" data-page-node-id="MUOixidgn5oVYCi1MaFEeI"/></svg></div>
     <div class="text" data-page-node-id="gDvLzKxTiGlUSccIQdgjZf">
-      <h1 data-page-node-id="zFhnZV02aEsPKHRgxZj1h4">昊铭磁材 <span class="ver-badge" data-page-node-id="j26i78RQer9CtHOmahl8UT">v5.6.60</span></h1>
+      <h1 data-page-node-id="zFhnZV02aEsPKHRgxZj1h4">昊铭磁材 <span class="ver-badge" data-page-node-id="j26i78RQer9CtHOmahl8UT">v5.6.67</span></h1>
       <div class="sub" data-page-node-id="UvHGcgUzDiZELAEMK8oAeu">钕铁硼报价计算 <a href="#" style="text-decoration:none;color:var(--sub2);margin-left:8px;border-bottom:1px dashed var(--border)" data-page-node-id="CB5ZanmXm5ZcB965zGtf5r"><svg class="ic" aria-hidden="true" data-page-node-id="AB3kje5FnnjIZadjNi6fN6"><use href="#ic-book" data-page-node-id="nzDPiuDLfk7FprfRlk0qAR"/></svg> 使用说明</a></div>
     </div>
   </div>
@@ -2294,9 +2297,9 @@ body { color: var(--text); font-size: 13px; font-weight: 400; line-height: 1.48;
             <label class="blank-label" data-page-node-id="DmAjl4aiFhINAuIVvqKN8k">合适坯</label>
             <input id="fitBlock" type="text" readonly style="width:150px;color:var(--blue-dark)" data-page-node-id="HfnTZeDRQxNzJS0FAwSPPc">
             <label style="margin-left:6px" data-page-node-id="FY8NTBAW36Eo6YSBoTFS36">刀厚</label>
-            <input id="fitKnifeThick1" type="number" step="0.01" value="0.27" min="0.2" max="2.0" style="width:54px" title="合适毛坯刀厚-长(L)轴，可手改后实时重算" data-page-node-id="QRNyrVtWxc7mHsJfpLcu0M"><span class="sep" data-page-node-id="XQKgnegNVsHD6DRQJfQAOP">/</span>
-            <input id="fitKnifeThick2" type="number" step="0.01" value="0.27" min="0.2" max="2.0" style="width:54px" title="合适毛坯刀厚-宽(W)轴，可手改后实时重算" data-page-node-id="1JapcKTokqoCyC1LOcCfjx"><span class="sep" data-page-node-id="tbFKRF4SDY1BquxUDxg2E1">/</span>
-            <input id="fitKnifeThick3" type="number" step="0.01" value="0.27" min="0.2" max="2.0" style="width:54px" title="合适毛坯刀厚-高(H)轴，可手改后实时重算" data-page-node-id="jKf3Excr2sac2ldL7WUpmP">
+            <input id="fitKnifeThick1" type="number" step="0.01" value="0.27" min="0.15" max="1.0" style="width:54px" title="合适毛坯刀厚-长(L)轴，可手改后实时重算" data-page-node-id="QRNyrVtWxc7mHsJfpLcu0M"><span class="sep" data-page-node-id="XQKgnegNVsHD6DRQJfQAOP">/</span>
+            <input id="fitKnifeThick2" type="number" step="0.01" value="0.27" min="0.15" max="1.0" style="width:54px" title="合适毛坯刀厚-宽(W)轴，可手改后实时重算" data-page-node-id="1JapcKTokqoCyC1LOcCfjx"><span class="sep" data-page-node-id="tbFKRF4SDY1BquxUDxg2E1">/</span>
+            <input id="fitKnifeThick3" type="number" step="0.01" value="0.27" min="0.15" max="1.0" style="width:54px" title="合适毛坯刀厚-高(H)轴，可手改后实时重算" data-page-node-id="jKf3Excr2sac2ldL7WUpmP">
             <span style="font-size:12px;color:var(--sub)" data-page-node-id="ACFqks9xiE836ryjPSgMXY">mm</span>
             <label style="margin-left:10px;display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--sub);cursor:pointer" data-page-node-id="zKHuTPK3smYYj8bQyO7xld"><input id="lowestCostToggle" type="checkbox" data-page-node-id="4pnCw5FaQYC3D88WBxE6c5"> 最低成本(H轴0.20mm)</label>
           </div>
@@ -2305,9 +2308,9 @@ body { color: var(--text); font-size: 13px; font-weight: 400; line-height: 1.48;
         <div class="param-row adv-item" data-page-node-id="gejL3cVDCz6RDLQ2yhKR0f">
           <div class="f-row" style="margin-bottom:0" data-page-node-id="FAohBDut5AsGhBt4JQwSuJ">
             <label class="blank-label" data-page-node-id="2tYDJEpsqTEZSldgCj2KdI">刀厚</label>
-            <input id="knifeThick1" type="number" step="0.01" value="0.4" min="0.2" max="2.0" style="width:58px" data-page-node-id="aRyTN603fCnw8qEYGovVdA"><span class="sep" data-page-node-id="s5Y4c1OGjJeNmKlbsZiRi2">/</span>
-            <input id="knifeThick2" type="number" step="0.01" value="0.4" min="0.2" max="2.0" style="width:58px" data-page-node-id="MEzguNf65QkR4Hqe8ArRBG"><span class="sep" data-page-node-id="yHGEiGWvyHtED99DqzxciG">/</span>
-            <input id="knifeThick3" type="number" step="0.01" value="0.4" min="0.2" max="2.0" style="width:58px" data-page-node-id="phGDnZw45oJvvjkI6URMIE">
+            <input id="knifeThick1" type="number" step="0.01" value="0.4" min="0.15" max="1.0" style="width:58px" data-page-node-id="aRyTN603fCnw8qEYGovVdA"><span class="sep" data-page-node-id="s5Y4c1OGjJeNmKlbsZiRi2">/</span>
+            <input id="knifeThick2" type="number" step="0.01" value="0.4" min="0.15" max="1.0" style="width:58px" data-page-node-id="MEzguNf65QkR4Hqe8ArRBG"><span class="sep" data-page-node-id="yHGEiGWvyHtED99DqzxciG">/</span>
+            <input id="knifeThick3" type="number" step="0.01" value="0.4" min="0.15" max="1.0" style="width:58px" data-page-node-id="phGDnZw45oJvvjkI6URMIE">
             <span style="font-size:12px;color:var(--sub)" data-page-node-id="H6cZYU1O6wPOsZ4U87iVax">mm</span>
           </div>
           <div class="f-row" style="margin-bottom:0" data-page-node-id="FbIuCCKaxlHC0tHYLfGN5A">
@@ -2420,7 +2423,7 @@ body { color: var(--text); font-size: 13px; font-weight: 400; line-height: 1.48;
             <label class="pf-check" data-page-node-id="oGwrJFMkJdoqD4huFnKSx3"><input type="checkbox" id="pfMultiPunch" data-page-node-id="PaCFtkv8EBuXbYdXXYvztt">平面多级冲</label>
             <input id="pfMultiPunchManual" type="number" step="0.0001" class="pf-price" placeholder="手动" data-page-node-id="b5DIpxYRFZK3Dys5kYDt5h">
           </div>
-          <div id="procReadout" style="margin-top:8px;padding:7px 10px;border:1px dashed var(--blue-ring,rgba(102,153,204,.35));border-radius:6px;background:var(--blue-bg,rgba(102,153,204,.08));font-size:var(--ui-font-small,12px);color:var(--text2,#596577);line-height:1.6;" data-page-node-id="AmOLshJx2dNyRv2CQSx3LD">当前工序：<span style="color:var(--sub2,#bbb)" data-page-node-id="FR8w9cP2WX3f5Zdp4vcFCW">未识别到加工工序</span></div>
+          <div id="procReadout" style="margin-top:8px;padding:7px 10px;border:1px dashed var(--blue-ring,rgba(57,88,134,.35));border-radius:6px;background:var(--blue-bg,rgba(57,88,134,.08));font-size:var(--ui-font-small,12px);color:var(--text2,#596577);line-height:1.6;" data-page-node-id="AmOLshJx2dNyRv2CQSx3LD">当前工序：<span style="color:var(--sub2,#bbb)" data-page-node-id="FR8w9cP2WX3f5Zdp4vcFCW">未识别到加工工序</span></div>
         </div>
       </div>
 
@@ -2519,7 +2522,7 @@ body { color: var(--text); font-size: 13px; font-weight: 400; line-height: 1.48;
 <div id="appToast" style="display:none;position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:2000;padding:11px 22px;font-size:13.5px;font-weight:600;transition:opacity .3s;max-width:90vw;text-align:center" data-page-node-id="8f2HpLelCX6epqFF4HHX72"></div>
 
 <!-- 确认弹窗 -->
-<div class="modal-overlay" id="appConfirm" style="display:none" data-page-node-id="Dv8XIc7VXrNGCr8UvYtEYz">
+<div class="modal-overlay" id="appConfirm" style="display:none;z-index:2000" data-page-node-id="Dv8XIc7VXrNGCr8UvYtEYz">
   <div class="modal" style="max-width:360px;text-align:center" data-page-node-id="d0paqDfiqqPGcpKfUoAe4l">
     <div id="appConfirmMsg" style="margin-bottom:16px;font-size:13px;line-height:1.6;white-space:pre-line" data-page-node-id="yfBTeW12GYGruE67jMVQsU"></div>
     <div class="btns" data-page-node-id="bQ96oleineBWw8kCgRbH0y">
@@ -2535,7 +2538,7 @@ function showToast(msg, type, duration, icon) {
   type = type || 'info';
   var t = document.getElementById('appToast');
   var colors = {info:'var(--blue-bg)',error:'rgba(211,47,47,.12)',success:'rgba(76,175,80,.14)',warn:'rgba(221,153,102,.16)'};
-  var texts = {info:'var(--text)',error:'#c62828',success:'#2e7d32',warn:'#b87333'};
+  var texts = {info:'var(--text)',error:'#c62828',success:'#2e7d32',warn:'#8a5626'};
   t.style.background = colors[type]||colors.info;
   t.style.color = texts[type]||texts.info;
   t.style.border = '1px solid ' + (type==='error'?'rgba(211,47,47,.25)':type==='success'?'rgba(76,175,80,.28)':type==='warn'?'rgba(221,153,102,.28)':'var(--blue-ring)');
@@ -2632,7 +2635,6 @@ document.getElementById('appConfirmOk').onclick = function(){
     <div class="btns" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center" data-page-node-id="4y8KYVxUzeIfzLBC1xLhxF">
       <div style="display:flex;align-items:center;gap:4px" data-page-node-id="NweZzn13imyhgwO6ASjzFC">
         <button id="btnClearHistory" class="btn-cancel" style="color:var(--sub2);border-color:var(--border);font-size:10px;opacity:.4" data-page-node-id="GOkCzjLRc67LH33rWX1T1y">清空全部</button>
-        <input id="clearPwd" type="password" placeholder="密码" style="display:none;width:60px;font-size:12px;padding:3px 6px;border:1px solid var(--border);border-radius:4px;font-family:inherit" data-page-node-id="N5mMDV8PhekTe5luxlAWbF">
       </div>
       <button class="btn-cancel" data-page-node-id="OLoPDc78m5JAPh2NtGeeRN">关闭</button>
     </div>
@@ -2892,8 +2894,45 @@ const Audit   = {};   // runAudit / 冒烟自检
 
 // ===== 智能识别 =====
 var _lastOverrides = {}; // 追踪 smart 覆盖状态，删词时恢复默认
+var _lastKnifeWarnSig = ""; // 刀厚提示去重，避免自动解析刷屏
+// 刀厚 v2：路线级独立刀厚。通用/合适方块仍走 DOM；库存方块与两条圆柱走这里。
+var routeKnife = { customStock:[null,null,null], fitCyl:null, customCyl:null };
+function resetRouteKnifeState() {
+  routeKnife.customStock = [null, null, null];
+  routeKnife.fitCyl = null;
+  routeKnife.customCyl = null;
+}
+function getStockKnifeT() {
+  return [
+    parseFloat(document.getElementById('knifeThick1')?.value) || 0.4,
+    parseFloat(document.getElementById('knifeThick2')?.value) || 0.4,
+    parseFloat(document.getElementById('knifeThick3')?.value) || 0.4
+  ];
+}
+function getCustomStockKnifeT() {
+  var base = getStockKnifeT();
+  return [0,1,2].map(function(i){ return routeKnife.customStock[i] != null ? routeKnife.customStock[i] : base[i]; });
+}
+function getFitCylinderKnifeT() { return routeKnife.fitCyl != null ? routeKnife.fitCyl : 0.27; }
+function getCustomCylinderKnifeT() { return routeKnife.customCyl != null ? routeKnife.customCyl : 0.27; }
+function applyRouteKnifeCommands(cmd) {
+  if (!cmd) return;
+  for (var i = 0; i < 3; i++) {
+    if (cmd.stock[i] >= 0.15) {
+      var se = document.getElementById('knifeThick' + (i + 1));
+      if (se) { se.value = cmd.stock[i]; se.setAttribute('data-manual', '1'); }
+    }
+    if (cmd.fit[i] >= 0.15) {
+      var fe = document.getElementById('fitKnifeThick' + (i + 1));
+      if (fe) { fe.value = cmd.fit[i]; fe.setAttribute('data-manual', '1'); }
+    }
+    if (cmd.custom[i] >= 0.15) routeKnife.customStock[i] = cmd.custom[i];
+  }
+  if (cmd.fitCyl >= 0.15) routeKnife.fitCyl = cmd.fitCyl;
+  if (cmd.customCyl >= 0.15) routeKnife.customCyl = cmd.customCyl;
+}
 // ===== 智能识别清场：全量复位当前单据（不动 localStorage 持久数据 quoteHistory/priceOverrides/hmcj_price_hits/smartFloatCollapsed） =====
-function _fullClearParseState() {
+function _fullClearParseState(preserveKnifeManual) {
   // 单一真相源：全量清场——订单级字段 + 所有形状专属字段 + 价格覆盖显示框 + 全局态
   try {
     // 清空所有输入类字段（含各形状专属字段与价格覆盖显示框）
@@ -2917,7 +2956,10 @@ function _fullClearParseState() {
     // 工序复选框与手动价复位
     ['pfGrind','pfGranule','pfCarve','pfDrill','pfLaser','pfJet','pfShoulder','pfMultiPunch'].forEach(function(id){var e=document.getElementById(id); if(e) e.checked=false;});
     ['pfGrindManual','pfGranuleManual','pfCarveManual','pfDrillManual','pfLaserManual','pfJetManual','pfShoulderManual','pfMultiPunchManual','pfCenterlessManual'].forEach(function(id){var e=document.getElementById(id); if(e) e.value='';});
-    ['knifeThick1','knifeThick2','knifeThick3','fitKnifeThick1','fitKnifeThick2','fitKnifeThick3'].forEach(function(id){var e=document.getElementById(id); if(e){ if(id.indexOf('fitKnifeThick')===0){ e.value='0.27'; } else { e.value='0.4'; } e.removeAttribute('data-manual'); }});
+    if (!preserveKnifeManual) {
+      ['knifeThick1','knifeThick2','knifeThick3','fitKnifeThick1','fitKnifeThick2','fitKnifeThick3'].forEach(function(id){var e=document.getElementById(id); if(e){ if(id.indexOf('fitKnifeThick')===0){ e.value='0.27'; } else { e.value='0.4'; } e.removeAttribute('data-manual'); }});
+      resetRouteKnifeState();
+    }
   } catch(e) {}
   try {
     if (typeof _lastOverrides === 'object' && _lastOverrides) {
@@ -2951,6 +2993,8 @@ function _fullClearParseState() {
 function canonicalShapeCheck(t) {
   var raw = (t || '').trim();
   var _masked = [];
+  if (/D\s*\d+(?:\.\d+)?\s*[\*×xX]\s*D\s*\d+(?:\.\d+)?\s*[\*×xX]\s*\d+/i.test(raw)) return { ok: true, shape: '圆环' };
+  if (/D\s*\d+(?:\.\d+)?\s*[\*×xX]\s*\d+(?:\.\d+)?\s*[\*×xX]\s*\d+/i.test(raw)) return { ok: false, hint: '圆环需 D外*D内*H（内径带D）' };
   if (!raw) return { ok: true, shape: '' };
   // 瓦片：2R / R*R 标记
   if (/(?:2R|R\s*\d+(?:\.\d+)?\s*\*\s*R)/i.test(raw)) return { ok: true, shape: '瓦片' };
@@ -2973,7 +3017,7 @@ function canonicalShapeCheck(t) {
     .replace(/(?:合格率|良率|成品率|直通率|合格)(?:价|费|系数|率)*\s*\d*\.?\d*/gi, ' ')  // 修复E：剥离合格率/良率/成品率/直通率+数字词，避免"合格率80"被误当规格维度导致圆片判定失败
     .replace(/(?:工装|夹具|余料价格|余料价|余料|废料|倒角|电镀|镀|切片|切条|切割|材料|材料价|单价|料价|料费|原材料价|材料费|毛坯损耗|毛坯消耗|毛坯损|报废率|损耗率|损耗|合格率|良率|利润|牌价|毛坯|精雕|颗粒磨|喷码|镭雕|磨型)(?:价|费|系数|率)*\s*\d*\.?\d*/gi, ' ')  // 修复F：复用 textForQty 费用+工艺词全集，彻底剥离"词+数字"参数，杜绝形状校验误判（与B/C/D/E互补，覆盖材料/损耗/报废/牌价等盲区）⚠ [v5.6.27·拆出修复] "无心磨"已从本组拆出（下方专用行）——大组 `\s*\d*\.?\d*` 贪婪会把"无心磨"后隔空格的数量一起吞（D3*2 无心磨 N52 NI 500片 → 500 被吞 → 尾数被误剥 → 圆片误退方块）
     .replace(/(?:车肩|多级冲|喷码|镭雕|精雕|颗粒磨)(?:价|费)?\s*\d*\.?\d*/gi, ' ')  // 修复C：剥离旋转体加工/表面处理类工艺词（含价/费数字）；车肩费0.2 等不再污染形状校验 ⚠ [v5.6.27·拆出修复] "无心磨"已从本组拆出（下方专用行）
-    .replace(/无心磨(?:加工费|价|费)?(?: ?\d*\.?\d*)?/gi, ' ')  // [v5.6.27·拆出修复] 无心磨专用剥离：最多吃 1 个空格+数字（"无心磨0.15"/"无心磨 0.15"），不再跨多空格吞大数字（"无心磨 N52 NI 500片" 中的 500 保住）；费率解析已在 autoParse 口语块提前完成，此处只做净化（与引擎 engine_core.js 修复C/C补 同构）
+    .replace(/无心磨(?:加工费|价|费)?(?: ?-?\d*\.?\d*)?/gi, ' ')  // [v5.6.27·拆出修复] 无心磨专用剥离：最多吃 1 个空格+数字（"无心磨0.15"/"无心磨 0.15"），不再跨多空格吞大数字（"无心磨 N52 NI 500片" 中的 500 保住）；费率解析已在 autoParse 口语块提前完成，此处只做净化（与引擎 engine_core.js 修复C/C补 同构）
     .replace(/(?<![.\d])\d{1,3}\s*(?:片|个|件|只|颗|pcs)/gi, ' ')  // [v5.6.28 修正·回灌] 数量token 数字位扩到 1–3 位且「数字+单位」整体剥离
     .replace(/\d+\.?\d*\s*[万千]/g, ' ')  // 修复B：剥离中文数量单位数字
     .replace(/(?<![Dd.x*.])\d{3,}(?!\s*[x×*])/g, ' ')  // [v5.6.28·乱序容错 回灌] 孤立≥3位数剥离（后不跟×、D前缀保护圆片D300）
@@ -2983,10 +3027,16 @@ function canonicalShapeCheck(t) {
     .replace(/(?:数量|下单量|订单量|下单|订单|订购)\s*[:：]?\s*\d+(?:\.\d+)?\s*[万千]?/gi, ' ')  // [v5.5.79 修复] 剥离数量/下单量/订单量/下单/订单/订购+数字token(含可选小数与万千)，避免紧凑写法 数量1 无空格时漏剥→圆片校验残留3数被判未识别而静默退回方块+清空数量(下游按500片错价)；关键词与 autoParse qtyKw 保持一致；算价公式零改动
     .replace(/磨型\s*轴?\s*\d*\.?\d*\s*道?/gi, ' ')  // 修复B补：剥离磨型轴/磨型道数等加工参数数字（轴/道为中文，用\s*包容）
     .replace(/道/g, ' ')  // 修复B补：清理磨型道数残留的"道"字
-    .replace(/(?:第[一二三]刀(?:刀厚|切片|多线)?|刀厚|线径)\s*\d*\.?\d*/g, ' ')  // 修复G：剥离刀厚类参数词（帮助L3870/3871承诺的 第一刀0.4/刀厚0.27/线径0.4）。小数参数词不被"≥3位裸数"规则拦截，会溢出圆片"恰2数"上限致SPEC_EMPTY，与利润率/合格率同类。长分支"第[一二三]刀"须排在"刀厚"前
+    .replace(/(?:通用\s*第[一二三]刀厚|合适\s*第[一二三]刀厚|库存\s*第[一二三]刀厚|合适圆柱\s*刀厚|库存圆柱\s*刀厚|第[一二三]刀(?:厚|切片|多线)?|线径)\s*\d*\.?\d*/g, ' ')  // 修复G(刀厚v2)：先剥路线级/圆柱命令，再剥旧写法；全改“刀厚”不再保留
     .replace(/轴\s*\d+\.?\d*/g, ' ')  // 修复H：清理"轴+数字"残留。修复F(上方)词表含"磨型"且先执行，会把"磨型轴1.5"的"磨型"单独剥走，导致下方"磨型\s*轴?\s*数字"规则失配、残留"轴1.5"溢出圆片恰2数上限。此处只剥"轴后紧跟数字"，"轴向"因轴后为"向"不匹配，规格维度无"轴N"写法，零误伤
     .replace(/\s+\d+\s*$/, ' ')
     .replace(/\s+/g, ' ').trim();
+  // A3：乱序锚点兜底——原文 D 只允许 1 个，末尾不许第三段
+  var _dRawCount = (raw.match(/[Dd]\s*\d/g) || []).length;
+  var _dSpecAny = (_dRawCount === 1)
+    ? raw.match(/(?:^|[^A-Za-z0-9])D\s*\d+(?:\.\d+)?\s*[\*×xX]\s*\d+(?:\.\d+)?(?!\s*[\*×xX]\s*\d)/i)
+    : null;
+  if (_dSpecAny) return { ok: true, shape: '圆片' };
   // 无维度符号则拒识
   if (!/[x*×]/.test(s) && !/[Dd]\s*\d/.test(s)) {
     return { ok: false, hint: '没认出规格。可写成：方块 20*10*2 ｜ 圆片 D10*5 ｜ 圆环 D20*D10*5 ｜ 瓦片 R20*R18*22*7*1.5 ｜ 大小头 D20*5/D10*3' };
@@ -2996,7 +3046,12 @@ function canonicalShapeCheck(t) {
   var dCount = (s.match(/[Dd]\s*[\d.]+/g) || []).length;
   if (s.indexOf('*') >= 0 || s.indexOf('×') >= 0 || s.indexOf('x') >= 0 || s.indexOf('X') >= 0) {
     if (dCount === 0) {
-      if (n >= 2) return { ok: true, shape: '方块' };
+      // [A3-r2] 剥离阶段 \d{1,3}\s*片 会把 10*5*2 末位 2 吃掉（2 与"片"间有空格），
+      //         导致 s 只剩 10*5、n=2，被 n>=3 误拒 → 黑片 6 行报缺规格。
+      //         用原文兜底：原文出现"数字*数字*数字"即认方块。不改剥离正则。
+      if (/\d+(?:\.\d+)?\s*[\*×xX]\s*\d+(?:\.\d+)?\s*[\*×xX]\s*\d+(?:\.\d+)?/.test(raw)) return { ok: true, shape: '方块' };
+      if (n >= 3) return { ok: true, shape: '方块' };
+      return { ok: false, hint: '方块 L*W*H 或圆片 D*H' };
       return { ok: false, hint: '方块写 3 个数：长*宽*高，如 20*10*2' };
     }
     if (dCount === 1) {
@@ -3193,7 +3248,7 @@ function recognizeShape(ctx) {
         if (shapeMode !== 'block') { try { switchShape('block'); } catch(e) {} }
         else { try { if (typeof clearResults==='function') { clearResults(); clearCalcDetail(); } } catch(e) {} }
       }
-      try { _fullClearParseState(); } catch(e) {}
+      try { _fullClearParseState(true); } catch(e) {}
       _discIsStepped = false; _discStepD1 = _discStepH1 = _discStepD2 = _discStepH2 = 0;
       _discD = 0; _discH = 0; _discSquareSide = 0;
       window._parseStatus = { ok:false, hint: _cc.hint };
@@ -3270,36 +3325,113 @@ function recognizeQty(ctx) {
   var text = ctx.text;
   var spec = ctx.spec;
   var _qtyText = text.replace(/(?:磨型|颗粒磨|无心磨|喷码|镭雕|精雕)\d*\.?\d*/g, ' ');
+  var _qtyProbe = text.replace(/[DR]?\d+(?:\.\d+)?(?:\s*[*×xX]\s*[DR]?\d+(?:\.\d+)?)+/gi, ' ').replace(/(?:工装|夹具|余料价格|余料价|余料|废料|倒角|电镀|镀|切片|切条|切割|材料|材料价|单价|料价|料费|原材料价|材料费|毛坯损耗|毛坯消耗|毛坯损|报废率|损耗率|损耗|合格率|良率|利润|牌价|磨型|精雕|颗粒磨|无心磨|喷码|镭雕)(?:价|费|系数|率|加工费)*\s*\d*\.?\d*/gi, ' ');
+  var _qtyInvalid = null;
+  if (/(?:^|[^\d.])-\s*\d+(?:\.\d+)?\s*(?:片|个|件|只|颗|万|千)/.test(_qtyProbe)) _qtyInvalid = 'QTY_INVALID_NEGATIVE';
+  else if (/(?:^|[^\d.])0\s*(?:片|个|件|只|颗)/.test(_qtyProbe)) _qtyInvalid = 'QTY_INVALID_ZERO';
+  else if (/\d+\.\d+\s*(?:片|个|件|只|颗)/.test(_qtyProbe)) _qtyInvalid = 'QTY_INVALID_NOT_INTEGER';
   var qtyUnit = _qtyText.match(/(\d+)\s*(?:个|片|件|只|颗|[Pp][Cc][Ss]|[Qq][Tt][Yy])/);
   var qty = '';
   if (qtyUnit) qty = qtyUnit[1];
   var qtyKw = _qtyText.match(/(?:数量|下单量|订单量|下单|订单)\s*[:：]?\s*(\d+(?:\.\d+)?)/);
   if (qtyKw) qty = qtyKw[1];
-  if (!qty) {
-    var textForQty = _qtyText.replace(/(?:工装|夹具|余料价格|余料价|余料|废料|倒角|电镀|镀|切片|切条|切割|材料|材料价|单价|料价|料费|原材料价|材料费|毛坯损耗|毛坯消耗|毛坯损|报废率|损耗率|损耗|合格率|良率|利润|牌价)(?:价|费|系数|率)*\s*\d*\.?\d*|(?:精雕|颗粒磨|无心磨|喷码|镭雕|磨型)(?:价|费|系数|率)+\s*\d*\.?\d*/gi, ' ');
-    var un=new Set([spec].filter(Boolean).flatMap(function(s){return s.split(/[^\d.]/).filter(Boolean);}));
-    var nr=/(\d+)/g, cs=[], nm;
-    while ((nm=nr.exec(textForQty))!==null) { var n=parseInt(nm[1]); if (nm[1].length>=3 && !un.has(nm[1]) && n<1000000000) cs.push(n); }
-    if (cs.length) { cs.sort(function(a,b){return b-a;}); qty=String(cs[0]); }
-  }
   var cnQty = text.match(/(\d+(?:\.\d+)?)\s*[万wW万]/);
   if (cnQty) qty = String(Math.round(parseFloat(cnQty[1]) * 10000));
   var cnQtyK = text.match(/(\d+(?:\.\d+)?)\s*[千kK]/);
   if (cnQtyK) qty = String(Math.round(parseFloat(cnQtyK[1]) * 1000));
   var cnNumMatch = text.match(/([零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟萬]+\s*(?:个|片|件|只|颗|[Pp][Cc][Ss]|[Qq][Tt][Yy])?)/);
   if (cnNumMatch && !qty) { var _cn = cnToNum(cnNumMatch[1]); if (_cn > 0) qty = String(_cn); }
+  if (_qtyInvalid) qty = '';
   ctx.qty = qty;
+  ctx.qtyInvalid = _qtyInvalid;
+  try { if (typeof window !== 'undefined') window.__qtyInvalid = _qtyInvalid; } catch (e) {}
 }
 
+function _knifeCommandValue(raw, label, warnings) {
+  var v = parseFloat(raw);
+  if (!isFinite(v)) { warnings.push(label + ' ' + raw + ' 不是有效数字，已忽略'); return -1; }
+  if (v < 0.15 || v > 1.00) {
+    warnings.push(label + ' ' + raw + ' 超出合法范围0.15–1.00，已忽略');
+    return -1;
+  }
+  return v;
+}
+function parseKnifeThicknessCommands(text) {
+  var rest = String(text || '');
+  var out = {
+    stock:[-1,-1,-1], fit:[-1,-1,-1], custom:[-1,-1,-1],
+    fitCyl:-1, customCyl:-1, warnings:[], applied:[]
+  };
+  function axisIndex(ch) { return (ch === '一' || ch === '1') ? 0 : ((ch === '二' || ch === '2') ? 1 : 2); }
+  function axisName(i) { return i === 0 ? '一' : (i === 1 ? '二' : '三'); }
+  function apply(group, i, raw, label) {
+    var v = _knifeCommandValue(raw, label, out.warnings);
+    if (v < 0) return;
+    if (group === 'stock') out.stock[i] = v;
+    else if (group === 'fit') out.fit[i] = v;
+    else out.custom[i] = v;
+    out.applied.push(label + '=' + v);
+  }
+
+  // 圆柱：先于“合适/库存 + 第几刀厚”解析，避免把“合适圆柱”误拆成方块轴
+  rest = rest.replace(/(合适|库存)\s*圆柱\s*刀厚\s*[:：=]?\s*([0-9]+(?:\.[0-9]+)?)/g, function(m, which, raw) {
+    var label = which + '圆柱刀厚';
+    var v = _knifeCommandValue(raw, label, out.warnings);
+    if (v >= 0) {
+      if (which === '合适') out.fitCyl = v; else out.customCyl = v;
+      out.applied.push(label + '=' + v);
+    }
+    return ' ';
+  });
+
+  // 新主语法：通用/合适/库存 + 第几刀厚
+  rest = rest.replace(/(通用|合适|库存)\s*第?\s*([一二三1-3])\s*刀厚\s*[:：=]?\s*([0-9]+(?:\.[0-9]+)?)/g, function(m, which, ax, raw) {
+    var i = axisIndex(ax);
+    var label = which + '第' + axisName(i) + '刀厚';
+    apply(which === '通用' ? 'stock' : (which === '合适' ? 'fit' : 'custom'), i, raw, label);
+    return ' ';
+  });
+
+  // 旧写法只保命：第一刀/第一刀厚 → 通用，带弃用提示
+  rest = rest.replace(/第\s*([一二三1-3])\s*(?:刀厚|刀)\s*[:：=]?\s*([0-9]+(?:\.[0-9]+)?)/g, function(m, ax, raw) {
+    var i = axisIndex(ax);
+    var v = _knifeCommandValue(raw, '第' + axisName(i) + '刀厚', out.warnings);
+    if (v >= 0) {
+      out.stock[i] = v;
+      out.applied.push('通用第' + axisName(i) + '刀厚=' + v + '（旧写法）');
+      out.warnings.push('旧写法“' + m.trim() + '”仍生效，建议改成“通用第' + axisName(i) + '刀厚' + raw + '”');
+    }
+    return ' ';
+  });
+
+  // 三轴全改已取消；残留的“刀厚”明确拒绝，不静默忽略
+  if (/刀厚/.test(rest)) {
+    out.warnings.push('“刀厚”不能单独写；请写“通用/合适/库存 + 第几刀厚”，三轴全改已取消');
+  }
+  // 旧刀厚写法残留（如“第一刀多线0.27”）：不静默忽略，给出去向提示
+  var _residualKnife = rest.match(/第\s*[一二三1-3]\s*刀[^\s]*/);
+  if (_residualKnife) {
+    out.warnings.push('刀厚写法“' + _residualKnife[0] + '”无法识别，已忽略；请写“通用/合适/库存 + 第几刀厚0.15–1.00”');
+  }
+
+  if ((out.fitCyl >= 0 || out.customCyl >= 0) && typeof shapeMode !== 'undefined' && shapeMode !== 'disc') {
+    out.warnings.push('圆柱刀厚只适用于圆片/圆环/大小头；当前形状不适用');
+  }
+  return out;
+}
 function recognizeOverrides(ctx) {
   // [阶段4 拆分] 原 L3236-3277 + L3361-3365：覆盖参数 + 利润率/合格率
   var text = ctx.text;
   var upMatch = text.match(/(?:\u65b9\u5757)?(?<!废)(?:\u6750\u6599\u4ef7?|\u5355\u4ef7|\u6599\u4ef7|\u6599\u8d39|\u539f\u6750\u6599\u4ef7|\u6750\u6599\u8d39|料)\s*(\d+)/);
   var unitPriceOverride = upMatch ? parseInt(upMatch[1]) : 0;
-  var sliceOverride = text.match(/(?:\u5207\u7247\u7cfb\u6570|\u5207\u7247\u8d39|\u5207\u9897\u7c92\u8d39|\u5207\u5272\u8d39|\u5207\u8d39|\u7ebf\u5207\u8d39|\u5207\u7cfb\u6570|\u5207\u7247|\u5207\u9897\u7c92|\u5207\u5272)\s*(\d+\.?\d*)/);
+  var sliceOverride = text.match(/(?:\u5207\u7247\u7cfb\u6570|\u5207\u9897\u7c92\u8d39|\u5207\u5272\u8d39|\u5207\u8d39|\u7ebf\u5207\u8d39|\u5207\u7cfb\u6570|\u5207\u7247|\u5207\u9897\u7c92|\u5207\u5272)\s*(\d+\.?\d*)/);
   var slicingCoefOverride = sliceOverride ? parseFloat(sliceOverride[1]) : -1;
-  var barSliceFeeOverride = text.match(/\u5207\u6761\u8d39\s*(\d+\.?\d*)/);
+  var barSliceFeeOverride = text.match(/(?:\u5207\u7247\u8d39|\u5207\u6761\u8d39)\s*(\d+\.?\d*)/);
   barSliceFeeOverride = barSliceFeeOverride ? parseFloat(barSliceFeeOverride[1]) : -1;
+  var _sliceFeeWord = (text.match(/切片费|切条费/) || [null])[0];
+  var _sliceFeeHasNum = /(?:切片费|切条费)\s*\d+\.?\d*/.test(text);
+  ctx.sliceFeeMissing = !!_sliceFeeWord && !_sliceFeeHasNum;
+  ctx.sliceFeeWord = _sliceFeeWord || '';
   var plateOverride = text.match(/(?:\u7535\u9540\u7cfb\u6570|\u7535\u9540\u8d39|\u9540\u7cfb\u6570|\u9540\u8d39|\u7535\u9540|\u9540)\s*(\d+\.?\d*)/);
   var platingCoefOverride = plateOverride ? parseFloat(plateOverride[1]) : -1;
   var scrapOverride = text.match(/(?:\u4f59\u6599\u4ef7\u683c|\u4f59\u6599\u4ef7|\u5e9f\u6599\u4ef7?|\u5e9f\u6599\u8d39|\u5e9f\u54c1\u4ef7)\s*(\d+)/);
@@ -3307,19 +3439,16 @@ function recognizeOverrides(ctx) {
   var lossOverride = text.match(/(?:\u6bdb\u576f\u635f\u8017|\u6bdb\u576f\u6d88\u8017|\u6bdb\u576f\u6d88|\u6bdb\u576f\u8017|\u6bdb\u576f\u635f|\u635f\u8017\u7387|\u635f\u8017|\u62a5\u5e9f\u7387|\u6bdb\u576f\u7387)\s*(\d+\.?\d*)/);
   var lossRateOverride = lossOverride ? parseFloat(lossOverride[1]) : -1;
   var knifeThickOverride = -1;
-  var _knife1Match = text.match(/\u7b2c\u4e00\u5200(?:\u5200\u539a|\u5207\u7247|\u591a\u7ebf)?\s*(\d+\.?\d*)/);
-  var _knife2Match = text.match(/\u7b2c\u4e8c\u5200(?:\u5200\u539a|\u5207\u7247|\u591a\u7ebf)?\s*(\d+\.?\d*)/);
-  var _knife3Match = text.match(/\u7b2c\u4e09\u5200(?:\u5200\u539a|\u5207\u7247|\u591a\u7ebf)?\s*(\d+\.?\d*)/);
-  var _knife1Override = _knife1Match ? parseFloat(_knife1Match[1]) : -1;
-  var _knife2Override = _knife2Match ? parseFloat(_knife2Match[1]) : -1;
-  var _knife3Override = _knife3Match ? parseFloat(_knife3Match[1]) : -1;
+  // 刀厚 v2：旧“第一刀/第一刀厚”统一由 parseKnifeThicknessCommands 处理（含0.15–1.00校验）
+  var _knife1Override = -1, _knife2Override = -1, _knife3Override = -1;
   var fixtureOverride = text.match(/(?:\u5de5\u88c5\u8d39?|\u5939\u5177\u8d39|\u6a21\u5177\u8d39|\u6cbb\u5177\u8d39)\s*(\d+)/);
   var fixtureFeeOverride = fixtureOverride ? parseInt(fixtureOverride[1]) : -1;
   var chamferOverride = text.match(/\u5012\u89d2\u8d39?\s*(\d+\.?\d*)/);
   var chamferFeeOverride = chamferOverride ? parseFloat(chamferOverride[1]) : -1;
-  var prMatch = text.match(/(?:\u5229\u6da6\u7387|\u5229\u6da6|\u6bdb\u5229)\s*(\d+\.?\d*)/i);
+  var _prParsed = parseProfitCommand(text);
   var qrMatch = text.match(/(?:\u5408\u683c\u7387|\u826f\u7387|\u6210\u54c1\u7387|\u76f4\u901a\u7387|\u5408\u683c)\s*(\d+\.?\d*)/i);
-  var profitRate = prMatch ? parseFloat(prMatch[1]) : 0;
+  var profitRate = _prParsed.found ? _prParsed.value : 0;
+  var profitError = _prParsed.error || null;
   var qualifyRate = qrMatch ? parseFloat(qrMatch[1]) : 0;
   ctx.unitPriceOverride = unitPriceOverride;
   ctx.slicingCoefOverride = slicingCoefOverride;
@@ -3334,7 +3463,21 @@ function recognizeOverrides(ctx) {
   ctx.fixtureFeeOverride = fixtureFeeOverride;
   ctx.chamferFeeOverride = chamferFeeOverride;
   ctx.profitRate = profitRate;
+  ctx.profitError = profitError;
   ctx.qualifyRate = qualifyRate;
+  var _knifeCmd = parseKnifeThicknessCommands(text);
+  ctx.knifeCmd = _knifeCmd;
+  ctx.knifeWarnings = _knifeCmd.warnings;
+  // 圆柱/路线适用性提示已在 parseKnifeThicknessCommands 内处理；不再有“固定 0.27”提示。
+  try {
+    var _hasCustomCmd = _knifeCmd.custom.some(function(v){ return v >= 0.15; });
+    var _hasCustomCylCmd = _knifeCmd.customCyl >= 0.15;
+    var _sbv = (document.getElementById('stockBlock')?.value || '').trim();
+    var _isPresetSb = (_sbv === '64*54*36' || _sbv === '64*54*34');
+    if (_hasCustomCmd && _isPresetSb) ctx.knifeWarnings.push('库存刀厚已记录，但当前库存坯还是标准坯；把 stockBlock 填成自定义坯后才会参与报价');
+    if (_hasCustomCylCmd && !_cylCustomSpec) ctx.knifeWarnings.push('库存圆柱刀厚已记录，但当前未配置库存圆柱坯；先在圆柱坯处填写并锁定规格');
+    if (_knifeCmd.fitCyl >= 0.15 && (_discD || 0) > 0 && (_discD || 0) <= 3.5) ctx.knifeWarnings.push('当前直径 D≤3.5，无合适圆柱路线，圆柱刀厚暂不生效');
+  } catch (e) {}
 }
 
 function recognizeProcess(ctx) {
@@ -3619,11 +3762,21 @@ function applyParse(ctx) {
     _drillPerBar = false;
     function _chk(keyword, key, id) {
       if (keyword) { _lastOverrides[key]=1; document.getElementById(id).checked=true; }
-      else if (_lastOverrides[key]) { _lastOverrides[key]=0; document.getElementById(id).checked=false; }
+      else if (_lastOverrides[key]) {
+      _lastOverrides[key]=0;
+      // [闸 Tw4adyt 2026-11-25] 磨型的默认值随形状变：瓦片/异形默认勾选，方块/圆片默认不勾。
+      // 原来一律置 false，会把「上一行显式带磨型」的残留误当成「本行不要磨型」，
+      // 导致下一条无「磨型」字样的瓦片少收默认磨型费（真浏览器实测 1.0165→0.9938）。
+      var _defChk = (id === 'pfGrind') ? (typeof shapeMode !== 'undefined' && (shapeMode==='tile'||shapeMode==='irregular')) : false;
+      document.getElementById(id).checked = _defChk;
     }
-    var drillDiaMatch = ctx.text.match(/D(\d+\.?\d*)\s*[打孔套孔]/i) ||
-                        ctx.text.match(/[打孔套孔]\s*D(\d+\.?\d*)/i) ||
-                        ctx.text.match(/[打孔套孔]\s*[φⱱ]?\s*(\d+\.?\d*)/i);
+    }
+    // [2026-11-27 第16项 Tz4ttkc] 字符类改词组：原来 `[打孔套孔]` 是字符类（匹配「打」「孔」「套」任一单字），
+    //   会把「第一孔0.1」里的子串「孔0.1」当孔径 0.1mm。文档 §5.5.1c 要求：孔类必须写完整词，
+    //   单字「孔」视为非法/忽略。改成词组 (?:打孔|套孔) 后，「打孔0.6」「套孔φ5」照常识别，单字「孔」不再吃。
+    var drillDiaMatch = ctx.text.match(/D(\d+\.?\d*)\s*(?:打孔|套孔)/i) ||
+                        ctx.text.match(/(?:打孔|套孔)\s*D(\d+\.?\d*)/i) ||
+                        ctx.text.match(/(?:打孔|套孔)\s*[φⱱ]?\s*(\d+\.?\d*)(?!\s*(?:元\/片|元每片|每片|一片))/i);
     if (drillDiaMatch) ctx.hasDrill = true;
     var _wasDrillChk = !!_lastOverrides.chDrill;
     if (ctx.hasDrill && !drillDiaMatch) document.getElementById('pfHoleDia').value='';
@@ -3656,6 +3809,9 @@ function applyParse(ctx) {
       _lastOverrides.chDrill = 1;
       if (ctx.rParts && ctx.rParts[2]) { document.getElementById('pfDrill').checked = true; }  // [v5.6.34] 圆环内径由 ringInnerD 承载，不再写入 pfHoleDia（避免覆盖显式孔）
     }
+    // [2026-11-27 Tz2mfw6] 与引擎同改：原逻辑「每个不匹配的 pattern 都清空自己的字段」，
+    //   导致同字段多 pattern 时后一个不匹配会清掉前一个刚设的值（打孔0.1/条 被清成 0）。
+    var _pfPriceHit = {};
     for (var pi=0; pi<ctx.pfPricePatterns.length; pi++) {
       var pp = ctx.pfPricePatterns[pi];
       var pm2 = ctx.text.match(pp[0]);
@@ -3664,11 +3820,12 @@ function applyParse(ctx) {
         if (!isNaN(pv) && pv > 0) {
           document.getElementById(pp[1]).value = pv;
           document.getElementById(pp[2]).checked = true;
+          _pfPriceHit[pp[1]] = true;
           if (pp[2] === 'pfDrill' && pp.length > 3 && pp[3]) _drillPerBar = true;
         }
       } else {
         var el = document.getElementById(pp[1]);
-        if (el && el.value !== '') el.value = '';
+        if (el && el.value !== '' && !_pfPriceHit[pp[1]]) el.value = '';
       }
     }
     var pfFeeSetFields = {};
@@ -3713,21 +3870,19 @@ function applyParse(ctx) {
       if (_pk === 'pfGrind' && (shapeMode === 'tile' || shapeMode === 'irregular')) continue;
       if (!_pfSigMap[_pk]) _pe.checked = false;
     }
-    var _ppMatch = ctx.text.match(/打孔费\s*(\d+\.?\d*)\s*(?:元\/片|元每片|每片|一片)?(?!\s*(?:[\/\\]\s*)?(?:每|一)?\s*条)/i);
+    var _ppMatch = ctx.text.match(/(?:打孔费\s*(\d+\.?\d*)\s*(?:元\/片|元每片|每片|一片)?(?!\s*(?:[\/\\]\s*)?(?:每|一)?\s*条)|打孔\s*(\d+\.?\d*)\s*(?:\/片|元\/片|元每片|每片|一片))/i);
     if (_ppMatch) {
-      var _ppv = parseFloat(_ppMatch[1]);
+      var _ppv = parseFloat(_ppMatch[1] || _ppMatch[2]);
       if (!isNaN(_ppv) && _ppv > 0) {
         _discDrillFeePerPiece = _ppv;
         if (typeof document.getElementById('pfDrill') !== 'undefined') document.getElementById('pfDrill').checked = true;
       }
     }
     var qrPrChanged = false;
-    if (ctx.profitRate > 0 && ctx.profitRate <= 5) {
+    if (ctx.profitRate > 0) {
+      var _prn = ctx.profitRate;
       _lastOverrides.pr = 1; qrPrChanged = true;
-      document.getElementById('stockProfitRate').value = ctx.profitRate;
-    } else if (ctx.profitRate > 5 && ctx.profitRate <= 500) {
-      _lastOverrides.pr = 1; qrPrChanged = true;
-      document.getElementById('stockProfitRate').value = (ctx.profitRate / 100).toFixed(2);
+      document.getElementById('stockProfitRate').value = String(_prn);
     } else if (_lastOverrides.pr) {
       _lastOverrides.pr = 0; qrPrChanged = true;
       document.getElementById('stockProfitRate').value = 1.05;
@@ -3784,6 +3939,13 @@ function applyParse(ctx) {
     if (ctx.knife1Override >= 0.2) { document.getElementById('knifeThick1').value = ctx.knife1Override; document.getElementById('knifeThick1').setAttribute('data-manual','1'); _needRecalc = true; }
     if (ctx.knife2Override >= 0.2) { document.getElementById('knifeThick2').value = ctx.knife2Override; document.getElementById('knifeThick2').setAttribute('data-manual','1'); _needRecalc = true; }
     if (ctx.knife3Override >= 0.2) { document.getElementById('knifeThick3').value = ctx.knife3Override; document.getElementById('knifeThick3').setAttribute('data-manual','1'); _needRecalc = true; }
+    if (ctx.knifeCmd) {
+      applyRouteKnifeCommands(ctx.knifeCmd);
+      _needRecalc = true;
+      if (ctx.knifeCmd.fit.some(function(v){ return v >= 0.15; })) {
+        try { autoFitBlockSilent(); } catch (e) {}
+      }
+    }
     _applyOv(ctx.fixtureFeeOverride, 0, 'stockFixtureFee', 'ff');
     var _cfHad = !!(ctx.chamferFeeOverride < 0 && _lastOverrides && _lastOverrides.cf);
     _applyOv(ctx.chamferFeeOverride, 0, 'chamferFee', 'cf');
@@ -3818,7 +3980,7 @@ function applyParse(ctx) {
       if (shapeMode !== 'block') { try { switchShape('block'); } catch(e) {} }
       var _spEl = document.getElementById('spec'); if (_spEl) _spEl.value = '';
       try { clearResults(); } catch(e) {}
-      try { _fullClearParseState(); } catch(e) {}
+      try { _fullClearParseState(true); } catch(e) {}
     } else if (!_autoGate) {
       try { clearResults('识别串要素不全，请补全规格/牌号/数量'); } catch(e) {}   // [v5.6.29] 场景提示
       _autoCalcShown = false;
@@ -3881,7 +4043,7 @@ function renderResult(ctx) {
   items.push({ k: '合格率', v: ctx.qualifyRate>0 ? '◉ '+(ctx.qualifyRate>1?ctx.qualifyRate.toFixed(0):(ctx.qualifyRate*100).toFixed(0))+'%' : '◈ '+(qrNow*100).toFixed(0)+'%' });
 
   var prNow = parseFloat(document.getElementById('stockProfitRate').value); prNow = isNaN(prNow) ? 1.05 : prNow;
-  items.push({ k: '利润率', v: ctx.profitRate>0 ? '◉ '+(ctx.profitRate>5?(ctx.profitRate/100).toFixed(2):ctx.profitRate.toFixed(2)) : '◈ '+prNow.toFixed(2) });
+  items.push({ k: '利润', v: ctx.profitRate>0 ? '◉ '+ctx.profitRate.toFixed(2)+' 倍（'+(ctx.profitRate*100).toFixed(0)+'%）' : '◈ '+prNow.toFixed(2)+' 倍（'+((prNow-1)*100).toFixed(0)+'%）' });
 
   var isTileOrIrr = (curShape==='瓦片'||curShape==='异形');
   var isDiscOrRing = (curShape==='圆片'||curShape==='圆环'||curShape==='大小头');
@@ -3992,26 +4154,8 @@ function renderResult(ctx) {
       var _ssh = document.getElementById('smartSaveHint'); if (_ssh) _ssh.style.display = 'none';
     }
 
-  var hint = document.getElementById('smartHint');
-  if (!ctx._unrecognized) {
-    if (!ctx.spec && !ctx.grade && !ctx.plating && !ctx.qty && !ctx.batch && !ctx.cutDir && !ctx.blankSpecOverride && ctx.blankSpecList.length === 0) {
-      if (hint) { hint.style.display = ''; hint.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#ic-alert"/></svg> 没认出规格。写法：20*10*2（方块）/ D10*5（圆片）/ D20*D10*5（圆环）/ R外*R内*长*弦*壁（瓦片）'; }
-    } else {
-      if (hint) {
-        var parts = [];
-        if (!ctx.spec) parts.push('规格');
-        if (!ctx.grade) parts.push('牌号');
-        if (!ctx.plating) parts.push('镀层');
-        if (!ctx.qty) parts.push('数量');
-        if (parts.length > 0) {
-          var _blockAuto = (!ctx.spec || !ctx.grade || !ctx.plating || !ctx.qty);
-          hint.style.display = ''; hint.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#ic-alert"/></svg> 还差：' + parts.join('、') + (_blockAuto ? '；补上才自动报价' : '，其余用默认值');
-        } else {
-          hint.style.display = 'none';
-        }
-      }
-    }
-  }
+  window.__lastParseCtx = ctx;
+  refreshSmartHint();
 }
 
 function autoParse() {
@@ -4035,16 +4179,20 @@ function autoParse() {
   var v = inp.value.trim();
   if (!v) { r.style.display = 'none'; var banner = document.getElementById('saveBanner'); if (banner) banner.style.display = 'none'; if (_autoCalcTimer) { clearTimeout(_autoCalcTimer); _autoCalcTimer = null; } if (typeof shapeMode !== 'undefined' && shapeMode !== 'block') { try { switchShape('block'); } catch(e) {} } try { _fullClearParseState(); } catch(e) {} window._parseStatus = {ok:false, empty:true}; return; }
   try {
-    ['knifeThick1','knifeThick2','knifeThick3'].forEach(function(id){ var e=document.getElementById(id); if(e) e.removeAttribute('data-manual'); });
-    ['fitKnifeThick1','fitKnifeThick2','fitKnifeThick3'].forEach(function(id){ var _fkEl = document.getElementById(id); if (_fkEl) { _fkEl.removeAttribute('data-manual'); _fkEl.value = '0.27'; } });
+    // 刀厚 v1：用户/命令显式自定义跨新识别串保留，不再无条件清 data-manual；
+    // 只有合适坯未自定义时才回默认 0.27，避免把面板/命令值冲掉。
+    ['fitKnifeThick1','fitKnifeThick2','fitKnifeThick3'].forEach(function(id){
+      var _fkEl = document.getElementById(id);
+      if (_fkEl && !_fkEl.hasAttribute('data-manual')) _fkEl.value = '0.27';
+    });
   } catch(e) {}
   var ctx = {
-    text:'', autoSave:false, platingProtect:[],
+    text:'', autoSave:false, profitError:null, platingProtect:[],
     blankSpecOverride:'', blankSpecList:[], cylCustomSpec:null, cylCustomPrice:null,
     cutDir:'', spec:'', discPrefix:false, ringHasHole:null, ringWord:false, tm:null, stepMatch:null, irrWord:false, rIrrParts:null, rParts:null, _unrecognized:false,
     grade:'', unrecGrade:null, gradeUnrecognizedTok:null,
     plating:'', qty:'',
-    unitPriceOverride:0, slicingCoefOverride:-1, barSliceFeeOverride:-1, platingCoefOverride:-1, scrapPriceOverride:-1, lossRateOverride:-1, knifeThickOverride:-1, knife1Override:-1, knife2Override:-1, knife3Override:-1, fixtureFeeOverride:-1, chamferFeeOverride:-1, profitRate:0, qualifyRate:0,
+    unitPriceOverride:0, slicingCoefOverride:-1, barSliceFeeOverride:-1, sliceFeeMissing:false, sliceFeeWord:'', platingCoefOverride:-1, scrapPriceOverride:-1, lossRateOverride:-1, knifeThickOverride:-1, knife1Override:-1, knife2Override:-1, knife3Override:-1, knifeCmd:null, knifeWarnings:[], fixtureFeeOverride:-1, chamferFeeOverride:-1, profitRate:0, qualifyRate:0,
     hasLaser:false, hasJet:false, hasDrill:false, hasCarveWord:false, hasGrind:false, hasGranule:false, hasShoulder:false, hasMultiPunch:false, grindCount:1, grindAxis:'L', pfFeePatterns:[], pfPricePatterns:[]
   };
   var norm = normalizeInput(v);
@@ -4071,6 +4219,15 @@ function autoParse() {
   recognizePlating(ctx);
   recognizeQty(ctx);
   recognizeOverrides(ctx);
+  if (ctx.profitError) {
+    window.__profitError = ctx.profitError;
+    window._parseStatus = {ok:false,error:ctx.profitError};
+    clearResults('请修正利润'); clearCalcDetail(); showProfitError(ctx.profitError);
+    var _sr=document.getElementById('smartResult'); if(_sr){_sr.style.display='none'; _sr.innerHTML='';}
+    if (typeof _lastOverrides==='object' && _lastOverrides) _lastOverrides.pr=0;
+    _suppressAutoCalc=false; return;
+  }
+  window.__profitError = null;
   recognizeProcess(ctx);
   // [Task F] 磨型即异形：识别到「磨型」则形状自动设为「异形」，无需再输入「异形」二字。
   // 仅当当前识别为方块时强制升级为异形；不覆盖已识别的圆片/瓦片/异形，避免误判。
@@ -4080,6 +4237,18 @@ function autoParse() {
   }
   applyParse(ctx);
   renderResult(ctx);
+  try {
+    var _kw = ctx.knifeWarnings || [];
+    if (_kw.length) {
+      var _kwSig = _kw.join('|');
+      if (_kwSig !== _lastKnifeWarnSig) {
+        _lastKnifeWarnSig = _kwSig;
+        showToast(_kw.join('；'), 'warn', 5200);
+      }
+    } else {
+      _lastKnifeWarnSig = '';
+    }
+  } catch (e) {}
   _suppressAutoCalc = false;
   checkMaterialSaveCommand();
 }
@@ -4143,7 +4312,7 @@ function updateProcReadout() {
   if (items.length === 0) {
     box.innerHTML = '当前工序：<span style="color:var(--sub2,#bbb)">未识别到加工工序</span>';
   } else {
-    box.innerHTML = '当前工序：<b style="color:var(--blue,#6699cc);font-weight:600">' + items.join('　|　') + '</b>';
+    box.innerHTML = '当前工序：<b style="color:var(--blue,#395886);font-weight:600">' + items.join('　|　') + '</b>';
   }
 }
 
@@ -4191,7 +4360,10 @@ function getAllProcessingCost() {
   };
   
   out.qr = parseFloat((document.getElementById('stockQualifyRate')||{}).value) || 0.95;
-  out.pr = parseFloat((document.getElementById('stockProfitRate')||{}).value) || 1.05;
+  var _prRaw = String((document.getElementById('stockProfitRate')||{}).value==null?'':(document.getElementById('stockProfitRate')||{}).value).trim();
+  var _prNum = _prRaw==='' ? 1.05 : parseFloat(_prRaw);
+  out.pr = _prNum;
+  if (_prRaw!=='' && (!isFinite(_prNum) || _prNum < 1)) out.prError = 'PROFIT_INVALID_VALUE';
   out.oq = parseInt((document.getElementById('stockOrderQty')||{}).value) || 20000;
   out.ff = parseFloat((document.getElementById('stockFixtureFee')||{}).value) || 0;
   
@@ -4298,9 +4470,9 @@ function toggleSmartHint() {
     hint.innerHTML = [
       '<b>可输入关键词：</b>',
       '规格 D/L*W*H | 等级 N52/48SH | 镀层 NI/ZN/蓝白锌/彩锌/黑环氧/环氧/化学镍/黑镍/锖色/镍铜+黑环氧/NI+黑环氧 | 数量 500/2万',
-      '第一刀/第二刀/第三刀 0.4 | 切片系数 0.0004 | 电镀系数 0.00016',
+      '通用/合适/库存 第一/二/三刀厚 0.15–1.00（如 通用第一刀厚0.24） | 合适圆柱/库存圆柱 刀厚0.20 | 切片系数 0.0004 | 电镀系数 0.00016',
       '余料价格 100（废料价同义） | 工装/夹具费 500 | 倒角/倒角费 0.2',
-      '利润率/利润/毛利 1.05 | 合格率/良率/直通率/成品率 0.95',
+      '利润 1.05 | 合格率/良率/直通率/成品率 0.95',
       '毛坯损耗/毛坯消耗 1.1（损耗=2−合格率，写了会反推合格率） | 磨型/磨条 | 颗粒磨 | 精雕 | 打孔 | 镭雕 | 喷码 | 车肩 | 多级冲/两级冲/三级冲/四级冲',
       '保存（末尾输入即可存入报价记录）'
     ].join(' &nbsp;|&nbsp; ');
@@ -4503,7 +4675,14 @@ function exportPriceHistoryCSV() {
     const t = (r.time||'').replace('T',' ').replace('Z','').slice(0,19);
     const old = r.oldPrice != null ? r.oldPrice : '标准价';
     const nv = r.newPrice != null ? r.newPrice : '';
-    csv += t + ',' + r.grade + ',' + old + ',' + nv + ',' + r.delta + ',' + (r.source||'') + '\n';
+    csv += [
+      csvCell(t),
+      csvCell(r.grade),
+      csvCell(old, typeof old === 'number'),
+      csvCell(nv, typeof nv === 'number'),
+      csvCell(r.delta == null ? '' : r.delta, typeof r.delta === 'number'),
+      csvCell(r.source || ''),
+    ].join(',') + '\n';
   });
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
   const a = document.createElement('a');
@@ -5405,10 +5584,11 @@ function saveQRConfig(){ try { localStorage.setItem('hmcj_qr_config', JSON.strin
 function resetQRConfig(){ QR_CONFIG = JSON.parse(JSON.stringify(QR_DEFAULT)); saveQRConfig(); }
 
 // 合格率设置面板（v5.5.67）：schema 驱动，全部参数可调，存本机浏览器
+// [2026-11-21 闸 Tqcj2hv] floor「保底下限」面板项移除：计算端 floor 死代码已于 v5.6.20 删除，
+//   面板遗留项调了不生效（B1）；引擎 raw 按冻结铁律保留同款 schema（无界面不影响）。
 const QR_FIELDS = [
   { sec:'默认基础', items:[
-    { path:['base'], label:'默认基础合格率', unit:'%' },
-    { path:['floor'], label:'保底下限', unit:'%' }
+    { path:['base'], label:'默认基础合格率', unit:'%' }
   ]},
   { sec:'降档情形（满足就往下扣）', items:[
     { path:['drop','stepped'], label:'圆片大小头', unit:'%' },
@@ -5708,23 +5888,26 @@ function onLowestCostToggle(on) {
 function computeFitCutting(shapeMode, dims, fbd, extra) {
   if (!fbd || fbd.length !== 3 || fbd.some(v => !(v > 0))) return null;
   const [bL, bW, bH] = fbd;
+  const _ft = (extra && extra.t && extra.t.length === 3) ? extra.t : getFitKnifeThick();
+  const ft1 = Array.isArray(_ft) ? _ft[0] : _ft.ft1;
+  const ft2 = Array.isArray(_ft) ? _ft[1] : _ft.ft2;
+  const ft3 = Array.isArray(_ft) ? _ft[2] : _ft.ft3;
   if (shapeMode === 'disc') {
-    const FT = 0.27; // 圆片合适坯固定 0.27，不读手改刀厚
+    // 圆片合适坯：使用合适三轴刀厚（默认0.27）
     const D = dims.D, H = dims.H;
     const dir = (extra && extra.dir) || discCutDir;
     const side = (extra && extra.side) || _discSquareSide || getSquareSide(D);
     const c1s = side;
     const c2s = (dir === 'axial') ? side : H;
     const c3s = (dir === 'axial') ? H : side;
-    const fc1 = computeDiscAxisKnives(bL, c1s, FT);
-    const fc2 = computeDiscAxisKnives(bW, c2s, FT);
-    const fc3 = computeDiscAxisKnives(bH, c3s, FT);
+    const fc1 = computeDiscAxisKnives(bL, c1s, ft1);
+    const fc2 = computeDiscAxisKnives(bW, c2s, ft2);
+    const fc3 = computeDiscAxisKnives(bH, c3s, ft3);
     if (fc1 <= 0 || fc2 <= 0 || fc3 <= 0) return null;
-    return { c1: fc1, c2: fc2, c3: fc3, t1: FT, t2: FT, t3: FT, knifeTotal: fc1 * fc2 * fc3 };
+    return { c1: fc1, c2: fc2, c3: fc3, t1: ft1, t2: ft2, t3: ft3, knifeTotal: fc1 * fc2 * fc3 };
   }
   // block / tile / irregular → 方块引擎（L/W 互换择优），三轴独立刀厚
   const L = dims.L, W = dims.W, H = dims.H;
-  const { ft1, ft2, ft3 } = getFitKnifeThick(); // L/W/H 轴分别读手改刀厚（用户2026-07-28/29：合适毛坯刀厚三轴独立可手改）
   const k3 = Math.floor((bH - 1.5) / (H + ft3));
   if (k3 <= 0) return null;
   const cA1 = Math.floor((bL - 1.5) / (L + ft1)), cA2 = Math.floor((bW - 1.5) / (W + ft2));
@@ -6025,8 +6208,8 @@ function sanitizeQualifyRate(id) {
   const el = document.getElementById(id);
   const raw = el.value;
   let v = parseFloat(raw);
-  // [v5.6.13 收敛] 硬编码 0.95 → QR_DEFAULT.base（唯一真源，见 L5025）
-  if (isNaN(v) || v <= 0) v = QR_DEFAULT.base;
+  // [v5.6.13 收敛] 硬编码 0.95 → QR_CONFIG.base（用户配置，缺省仍 0.95）
+  if (isNaN(v) || v <= 0) v = QR_CONFIG.base;
   if (v > 1) v = v / 100;
   if (v < 0.01) v = 0.01;
   if (v > 1.0) v = 1.0;
@@ -6053,35 +6236,30 @@ function sanitizeKnifeThick(id) {
   // 绝不可拿兜底后的 0.4 去和批量档推荐值比对，否则必然不等 → 误标 data-manual → 永久按 0.4 算价
   const isEmptyOrNaN = (el.value === '' || el.value === null || el.value === undefined || isNaN(rawV));
   let v = isNaN(rawV) ? 0.4 : rawV;
-  if (isNaN(v) || v < 0.2) v = 0.4;
-  if (v > 2.0) v = 2.0;
+  if (isNaN(v) || v < 0.15) v = 0.4;
+  if (v > 1.0) { v = 1.0; try { showToast('刀厚需在 0.15–1.00，已修正为 1.00', 'warn'); } catch(e) {} }
   if (parseFloat(el.value) !== v) el.value = v;
-  // 标记手改：与当前批量推荐刀厚不同→视为刻意自定义，applyBatchSettings/autoCalcKnivesSilent 不再覆盖（修复手动改刀厚回弹）
-  let autoV = 0.4;
-  try {
-    const mode = (batchMode === 'auto') ? getAutoBatchMode() : batchMode;
-    const cfg = BATCH_CONFIG[mode];
-    if (cfg) autoV = cfg.knife;
-  } catch(e) {}
+  // 刀厚 v1：只要用户实际输入了有效值（哪怕等于默认 0.40），都算刻意自定义，
+  // 不再因为“值等于批量推荐”而清掉 data-manual；清空/非法才复位。
   if (isEmptyOrNaN) {
-    // 清空 / 非法输入：走的是兜底值，不是用户刻意自定义 → 必须清除手改标记，让批量档推荐值可重新覆盖
     el.removeAttribute('data-manual');
-  } else if (Math.abs(v - autoV) > 1e-6) {
-    el.setAttribute('data-manual', '1');   // 仅当用户实际输入了与推荐不同的值，才算刻意自定义
   } else {
-    el.removeAttribute('data-manual');
+    el.setAttribute('data-manual', '1');
   }
 }
 // 合适毛坯刀厚（三轴独立）手改校验：clamp + 标记，与通用刀厚同构
 function sanitizeFitKnifeThick(id) {
   const el = document.getElementById(id);
   if (!el) return;
+  const raw = String(el.value == null ? '' : el.value).trim();
+  const isEmptyOrNaN = (raw === '' || isNaN(parseFloat(raw)));
   let v = parseFloat(el.value);
-  if (isNaN(v) || v < 0.2) v = 0.27;
-  if (v > 2.0) v = 2.0;
+  if (isNaN(v) || v < 0.15) v = 0.27;
+  if (v > 1.0) { v = 1.0; try { showToast('合适刀厚需在 0.15–1.00，已修正为 1.00', 'warn'); } catch(e) {} }
   if (parseFloat(el.value) !== v) el.value = v;
-  if (Math.abs(v - 0.27) > 1e-6) el.setAttribute('data-manual', '1');
-  else el.removeAttribute('data-manual');
+  // 刀厚 v1：显式输入 0.27 也算自定义；清空/非法才复位。
+  if (isEmptyOrNaN) el.removeAttribute('data-manual');
+  else el.setAttribute('data-manual', '1');
 }
 // 读取合适毛坯三轴刀厚：各轴手改优先，否则默认 0.27；H 轴(ft3)在最低成本且非 disc 且未手改时自动 0.2（与计算一致）
 function readFitOne(id, def) {
@@ -6089,7 +6267,7 @@ function readFitOne(id, def) {
   if (!el) return def;
   if (el.hasAttribute('data-manual')) {
     const v = parseFloat(el.value);
-    if (!isNaN(v) && v >= 0.2 && v <= 2.0) return v;
+    if (!isNaN(v) && v >= 0.15 && v <= 1.0) return v;
   }
   return def;
 }
@@ -6109,12 +6287,55 @@ function sanitizeScrapPrice(id) {
   if (isNaN(v) || v < 0) v = 100;
   if (parseFloat(el.value) !== v) el.value = v;
 }
+function profitErr(code,message,hint){ return {code:code,message:message,hint:hint||''}; }
+function parseProfitCommand(text){
+  var t=String(text||'');
+  if(/(?:利润率|毛利)/.test(t)) return {found:false,error:profitErr('PROFIT_KEYWORD_FORBIDDEN','利润只认“利润”，不认“利润率/毛利”；请改成利润1.2')};
+  var tokenCount=(t.match(/利润/g)||[]).length;
+  if(tokenCount===0) return {found:false,value:0};
+  if(tokenCount>1) return {found:false,error:profitErr('PROFIT_DUPLICATE','只能写一个利润，如利润1.2')};
+  var m=/利润\s*[:：=＝]?\s*(-?\d+(?:\.\d+)?)/.exec(t);
+  if(!m) return {found:false,error:profitErr('PROFIT_MISSING_VALUE','利润后面要写倍率，如利润1.2')};
+  var tail=t.slice(m.index+m[0].length), first=tail.charAt(0);
+  var body=tail.replace(/^\s*/,''); var token=body.split(/[\s，。；;,、)）\]】]/)[0]||'';
+  if(/[％%]/.test(token)) return {found:false,error:profitErr('PROFIT_PERCENT_FORBIDDEN','利润只认倍率，不认百分号；请去掉%并写成利润1.2')};
+  if(first==='.') return {found:false,error:profitErr('PROFIT_MISSING_VALUE','利润后面要写完整数字，如利润1.2')};
+  if(first==='倍'){ var after=tail.charAt(1); if(after && !/[ \t，。；;,、)）\]】]/.test(after)) return {found:false,error:profitErr('PROFIT_INVALID_SUFFIX','利润后面只能跟“倍”、空格、标点或结束')}; }
+  else if(first && !/[ \t，。；;,、)）\]】]/.test(first)) return {found:false,error:profitErr('PROFIT_INVALID_SUFFIX','利润后面只能跟“倍”、空格、标点或结束')};
+  var v=Number(m[1]);
+  if(!isFinite(v)) return {found:false,error:profitErr('PROFIT_INVALID_VALUE','利润不是有效数字，请写成利润1.2')};
+  if(v<=0) return {found:false,error:profitErr('PROFIT_ZERO_OR_NEGATIVE','利润不能小于1；请写成利润1.2')};
+  if(v<1){var hint='利润'+parseFloat((1+v).toFixed(2)); return {found:false,error:profitErr('PROFIT_LEGACY_DECIMAL','利润'+v+' 是旧写法，已停用；请改成'+hint,hint)};}
+  return {found:true,value:v};
+}
+function normalizePrValue(v){
+  var raw=(v===null||v===undefined)?'':String(v).trim();
+  if(raw==='') return {ok:true,value:1.05,empty:true};
+  var n=Number(raw);
+  if(!isFinite(n)) return {ok:false,value:n,error:profitErr('PROFIT_INVALID_VALUE','利润不是有效数字，请写成利润1.2')};
+  if(n<=0) return {ok:false,value:n,error:profitErr('PROFIT_ZERO_OR_NEGATIVE','利润不能小于1；请写成利润1.2')};
+  if(n<1){var hint='利润'+parseFloat((1+n).toFixed(2)); return {ok:false,value:n,error:profitErr('PROFIT_LEGACY_DECIMAL','利润'+n+' 是旧写法，已停用；请改成'+hint,hint)};}
+  return {ok:true,value:n};
+}
+function readPrValue(v){
+  if (v && typeof v === 'object') v = v.value;
+  var n = parseFloat(v);
+  if (!isFinite(n) || n <= 0) return 1.05;
+  if (n < 1) return 1 + n;
+  return n;
+}
+function showProfitError(err){ if(!err) return; showToast(err.message+(err.hint?'；'+err.hint:''),'error',2600); }
+function clampPrVar(v){
+  v=parseFloat(v);
+  if(!isFinite(v)||v<=0) return 1.05;
+  if(v<1) return 1+v;
+  return v;
+}
 function sanitizeProfitRate(id) {
   const el = document.getElementById(id);
-  let v = parseFloat(el.value);
-  if (isNaN(v) || v <= 0) v = 1.05;
-  if (v > 10) v = 10.0;
-  if (parseFloat(el.value) !== v) el.value = v;
+  var r = normalizePrValue(el.value);
+  if (r.ok && String(el.value).trim() !== String(r.value)) el.value = String(r.value);
+  return r;
 }
 // 材料单价校验：NaN/≤0 取牌号默认价
 function sanitizeUnitPrice() {
@@ -6141,19 +6362,14 @@ function sanitizePlatingCoef(id) {
 //   qr    ← L5631-5635 ；pr ← L5717-5719 ；scrap ← L5711-5712 ；up ← L5725-5729
 function clampQrVar(v) {                     // 合格率，照 sanitizeQualifyRate L5631-5635
   v = parseFloat(v);
-  // [v5.6.13 收敛] 硬编码 0.95 → QR_DEFAULT.base（唯一真源，见 L5025）
-  if (isNaN(v) || v <= 0) return QR_DEFAULT.base;
+  // [v5.6.13 收敛] 硬编码 0.95 → QR_CONFIG.base（用户配置，缺省仍 0.95）
+  if (isNaN(v) || v <= 0) return QR_CONFIG.base;
   if (v > 1) v = v / 100;
   if (v < 0.01) v = 0.01;
   if (v > 1.0) v = 1.0;
   return v;
 }
-function clampPrVar(v) {                     // 利润率，照 sanitizeProfitRate L5717-5719
-  v = parseFloat(v);
-  if (isNaN(v) || v <= 0) return 1.05;
-  if (v > 10) v = 10.0;
-  return v;
-}
+
 function clampScrapVar(v) {                  // 余料价格，照 sanitizeScrapPrice L5711-5712（原函数无上限，此处同步不加）
   v = parseFloat(v);
   if (isNaN(v) || v < 0) return 100;
@@ -6186,7 +6402,7 @@ function sanitizeRecordSettings(rec) {
     var s = rec.settings;
     if (s && typeof s === 'object') {
       if (typeof s.qr    !== 'undefined') { var a = clampQrVar(s.qr);       if (a !== s.qr)    { s.qr = a; changed = true; } }
-      if (typeof s.pr    !== 'undefined') { var b = clampPrVar(s.pr);       if (b !== s.pr)    { s.pr = b; changed = true; } }
+      if (typeof s.pr    !== 'undefined') { var b = readPrValue(s.pr);       if (b !== s.pr)    { s.pr = b; changed = true; } }
       if (typeof s.scrap !== 'undefined') { var c = clampScrapVar(s.scrap); if (c !== s.scrap) { s.scrap = c; changed = true; } }
       if (typeof s.up    !== 'undefined') { var d = clampUpVar(s.up, rec.grade); if (d !== s.up) { s.up = d; changed = true; } }
     }
@@ -6202,11 +6418,32 @@ function sanitizeRecordSettings(rec) {
 
 // ===== Core calc =====
 function v(v, d) { return isNaN(v) ? d : v; }
-function calculate() {
+function __qtyGate() {
+  try {
+    var _qi = (typeof window !== 'undefined') ? window.__qtyInvalid : null;
+    var _q = document.getElementById('stockOrderQty') ? String(document.getElementById('stockOrderQty').value || '').trim() : '';
+    var _si = document.getElementById('smartInput') ? String(document.getElementById('smartInput').value || '').trim() : '';
+    if (!_qi && _q === '' && _si !== '') _qi = 'MISSING_QTY';
+    if (!_qi) return false;
+    var _msg = _qi === 'QTY_INVALID_ZERO' ? '数量不能为 0，请填写正整数（片）'
+      : _qi === 'QTY_INVALID_NEGATIVE' ? '数量不能为负数，请填写正整数（片）'
+      : _qi === 'QTY_INVALID_NOT_INTEGER' ? '数量必须是正整数（片），不能带小数点'
+      : '少了数量（如 500片），补全再算';
+    try { clearResults(_msg); } catch (e) {}
+    try { if (typeof clearCalcDetail === 'function') clearCalcDetail(); } catch (e) {}
+    return true;
+  } catch (e) { return false; }
+}
+function calculateCore() {
+  if (document.body && String(document.body.innerText||'').includes('还差：')) { clearResults('请补全四要素'); clearCalcDetail(); return; }
+  var _chk0 = canonicalShapeCheck((document.getElementById('smartInput')||{}).value||'');
+  if (!_chk0.ok) { clearResults(_chk0.hint||'规格无法识别'); clearCalcDetail(); showToast(_chk0.hint||'规格无法识别','error',2600); return; }
+  if (window.__profitError) { clearResults(); clearCalcDetail(); showProfitError(window.__profitError); return; }
   window.__stockBlankUsed = null;   // [P1P2] 防跨次残留（仅展示用）
   window.__blankNotUsed = null;   // [P3] 填了毛坯但没生成路线时提示用（仅展示）
   if (_suppressAutoCalc) return;
-  if (shapeMode === 'disc') { calcDiscKnives(); calculateDisc(); return; }
+  if (__qtyGate()) return;
+  if (shapeMode === 'disc') { calcDiscKnives(); calculateDisc(); try{ checkWarnings(null, null, 1e9); }catch(e){} return; }  // [第10项] 圆片流程也要出提示
   if (shapeMode === 'tile') { computeQualifyRate(); calculateTile(); return; }
   if (ensurePlating()) return;
   // block 和 irregular 都走方块流程 + 加工费叠加
@@ -6214,7 +6451,8 @@ function calculate() {
   computeQualifyRate();
   // 安全校验：合法化合格率和利润率
   sanitizeQualifyRate('stockQualifyRate');
-  sanitizeProfitRate('stockProfitRate');
+  var _prRes = sanitizeProfitRate('stockProfitRate');
+  if (!_prRes.ok) { clearResults(); clearCalcDetail(); showProfitError(_prRes.error); return; }
   sanitizeUnitPrice();
   sanitizeSlicingCoef('slicingCoef');   // [完善v2·5批] 超默认上限仅 toast 照算
 
@@ -6224,7 +6462,7 @@ function calculate() {
   const slicingCoef = v(parseFloat(document.getElementById('slicingCoef').value), 0.0004);
   const scrapPrice = v(parseFloat(document.getElementById('scrapPrice').value), 100);
   const sQR = v(parseFloat(document.getElementById('stockQualifyRate').value), 0.95);
-  const sPR = v(parseFloat(document.getElementById('stockProfitRate').value), 1.05);
+  const sPR = parseFloat(document.getElementById('stockProfitRate').value);
   const sOQ = v(parseFloat(document.getElementById('stockOrderQty').value), 20000);
   const sFF = v(parseFloat(document.getElementById('stockFixtureFee').value), 0);
   // 订单参数共享（库存/合适毛坯用相同参数）
@@ -6238,6 +6476,14 @@ function calculate() {
   const W = parseFloat(document.getElementById('dimW').value)||0;
   const H = parseFloat(document.getElementById('dimH').value)||0;
   if (L <= 0 || W <= 0 || H <= 0) { clearResults('请填写完整成品尺寸'); clearCalcDetail(); return; }
+  var _holeD = parseFloat((document.getElementById('pfHoleDia')||{}).value)||0;
+  var _minBody = Math.max(L, W); // 孔径上限按截面最大边（保留历史 GC-017/NE-01 的 10×5 孔）
+  if (_holeD > 0 && _minBody > 0 && _holeD > _minBody) { clearResults('孔径 '+_holeD+' > 截面最大边 '+_minBody+'，已拒绝报价'); clearCalcDetail(); showToast('孔径 '+_holeD+' > 截面最大边 '+_minBody+'，已拒绝报价', 'error', 2600); return; }
+  // [2026-11-20 P1-6] 物理合理上限：钕铁硼成品单边不会超 500mm。
+  // 未验证：500mm 是经验上限（钕铁硼常见最大约 200mm），未逐类产品验证；
+  // 未验证：圆片/瓦片/异形等其它形状路径是否已有同类守卫，本轮只补了方块路径。
+  // 不加这条时 9999*9999*9999 会被「自动合适坯」按产品体积推出天价（¥26.4 亿/片，见缺陷清单 P1-6）。
+  if (L > 500 || W > 500 || H > 500) { clearResults('尺寸超出合理范围（单边不能超过 500mm），请检查规格'); clearCalcDetail(); return; }
   const maxDim = Math.max(L, W, H);
   const chamferNeeded = maxDim >= 30;
   const chamferHint = document.getElementById('chamferHint');
@@ -6369,15 +6615,30 @@ function calculate() {
   if (_isCustomBlk && _customBlkSnap && _customBlkSnap.gen) {
     const _g0 = _customBlkSnap.gen;
     sr = calcOne(unitPrice, _platingCoefAdj, slicingCoef, oQR, oPR, L, W, H, prodVol, prodArea, _g0.vol, _g0.kt, oOQ, oFF, _g0.sppv, null, _g0.h, 0, _minPa, chamferFee, _coreAbs);   // [五路同侧·B2] 通用恒算（36/34 择优口径）
-    // [v5.6.43] 自定义库存方块：工艺费/芯回收/出刀积 全用快照坯自己的（不再借主路线）
-    const _ktC = (+_customBlkSnap.k1) * (+_customBlkSnap.k2) * (+_customBlkSnap.k3);
-    const _customPf = getProcessFees(L, H, Math.min(L,W,H), +_customBlkSnap.k1, +_customBlkSnap.k3, _ktC, _customBlkSnap.h);
-    const _customProc = (_customPf.grind + _customPf.granule + _customPf.carve + _customPf.drill + _customPf.laser + _customPf.jet + _customPf.shoulder + _customPf.multiPunch);
-    const _customCore = Math.abs(_customPf.core || 0);
-    const customChf = chamferFee - _mainProc + _customProc;
-    customSr = calcOne(unitPrice, _platingCoefAdj, slicingCoef, oQR, oPR, L, W, H, prodVol, prodArea, _customBlkSnap.vol, _ktC, oOQ, oFF, _customBlkSnap.sppv, null, _customBlkSnap.h, 0, _minPa, customChf, _customCore);   // 自定义库存方块（快照坯自己的出刀/料高/工艺费）
-    if (sr) sr.scrapInfo = null;
-    if (customSr) { customSr.scrapInfo = sSPP; customSr.routeSpec = _blkStr0; customSr._blkStr = _blkStr0; customSr._blkDims = _customBlkSnap.str.split('*').map(Number); customSr.knifeTotal = _ktC; customSr._routeType = 'customStock'; }   // [五路同侧] _routeType 标记（C2 断言安全查找用）   // [bugfix] curStkParts 是圆片侧变量（方块侧未定义被 shim 兜底）——改用快照解析
+    // [刀厚v2] 库存方块使用自己的三轴刀厚；缺省轴回退通用当前值
+    const _customT = getCustomStockKnifeT();
+    const _customCut = computeFitCutting('block', { L, W, H }, sbd, { t: _customT });
+    if (_customCut) {
+      const _ktC = _customCut.knifeTotal;
+      const _customScrap = calcScrap(sbd[0], sbd[1], sbd[2],
+        _customCut.swap ? W : L, _customCut.swap ? L : W, H,
+        _customCut.c1, _customCut.c2, _customCut.c3,
+        _customCut.t1, _customCut.t2, _customCut.t3, scrapPrice, _ktC);
+      const _customSppv = _customScrap ? (_customScrap.perPiece || 0) : 0;
+      const _customPf = getProcessFees(L, H, Math.min(L,W,H), _customCut.c1, _customCut.c3, _ktC, _customBlkSnap.h);
+      const _customProc = (_customPf.grind + _customPf.granule + _customPf.carve + _customPf.drill + _customPf.laser + _customPf.jet + _customPf.shoulder + _customPf.multiPunch);
+      const _customCore = Math.abs(_customPf.core || 0);
+      const customChf = chamferFee - _mainProc + _customProc;
+      customSr = calcOne(unitPrice, _platingCoefAdj, slicingCoef, oQR, oPR, L, W, H, prodVol, prodArea, _customBlkSnap.vol, _ktC, oOQ, oFF, _customSppv, null, _customBlkSnap.h, 0, _minPa, customChf, _customCore);
+      if (customSr) {
+        customSr.scrapInfo = _customScrap; customSr.routeSpec = _blkStr0; customSr._blkStr = _blkStr0;
+        customSr._blkDims = _customBlkSnap.str.split('*').map(Number); customSr.knifeTotal = _ktC;
+        customSr.c1 = _customCut.c1; customSr.c2 = _customCut.c2; customSr.c3 = _customCut.c3;
+        customSr.t1 = _customCut.t1; customSr.t2 = _customCut.t2; customSr.t3 = _customCut.t3;
+        customSr._routeType = 'customStock';
+      }
+    }
+    if (sr) sr.scrapInfo = null;   // [五路同侧] _routeType 标记（C2 断言安全查找用）   // [bugfix] curStkParts 是圆片侧变量（方块侧未定义被 shim 兜底）——改用快照解析
   } else {
     sr = calcOne(unitPrice, _platingCoefAdj, slicingCoef, oQR, oPR, L, W, H, prodVol, prodArea, stockVol, knifeTotal, oOQ, oFF, sSPPv, null, sbd[2], 0, _minPa, chamferFee, _coreAbs);
   }
@@ -6406,6 +6667,7 @@ function calculate() {
     }
     // [P3] 填了库存坯但排不出刀 → 卡片提示（不影响算价）
   window.__blankNotUsed = (_isCustomBlk && !customSr) ? ((_customBlkSnap && _customBlkSnap.str) || document.getElementById('stockBlock').value) : null;
+  window.__customBlankStatus = _isCustomBlk ? (customSr ? { input: (_customBlkSnap && _customBlkSnap.str) || document.getElementById('stockBlock').value, status: 'used', reason: '' } : { input: (_customBlkSnap && _customBlkSnap.str) || document.getElementById('stockBlock').value, status: 'invalid_small', reason: '毛坯装不下/排不出刀（合法降级，不按 0 元/不借 fit 价）' }) : null;
   displayResults(_s, _f, customSr, prodVol);   // [五路同侧·B3] 第5路：自定义库存方块
     checkWarnings(_s, _f, knifeTotal, _leadWarn);
   }
@@ -6417,7 +6679,8 @@ function calculate() {
       sbd, fbd, stockVol, fitVol, unitPrice, platingCoef: _platingCoefAdj,
       slicingCoef, qr: oQR, pr: oPR, oq: oOQ, ff: oFF, scrapPrice,
       chamferFee, minPa: _minPa, prodArea, swapUsed: _swapUsed, grindAxis: _grindAxis,
-      stockSr: sr, fitSr: fr, pf: _lastPf, prodVol
+      stockSr: sr, fitSr: fr, customStockSr: customSr, pf: _lastPf, prodVol,
+      routeKnife: { stock: getStockKnifeT(), fit: getFitKnifeThick(), custom: getCustomStockKnifeT(), fitCyl: getFitCylinderKnifeT(), customCyl: getCustomCylinderKnifeT() }
     };
   } catch (e) {}
   saveSettings();
@@ -6426,18 +6689,21 @@ function calculate() {
 }
 
 // ==== 瓦片计算 ====
-function calculateTile() {
+function calculateTileCore() {
+  if (window.__profitError) { clearResults(); clearCalcDetail(); showProfitError(window.__profitError); return; }
+  if (__qtyGate()) return;
   window.__stockBlankUsed = null;   // [P1P2] 防跨次残留（仅展示用）
   if (_suppressAutoCalc) return;
   if (ensurePlating()) return;
   sanitizeQualifyRate('stockQualifyRate');
-  sanitizeProfitRate('stockProfitRate');
+  var _prRes = sanitizeProfitRate('stockProfitRate');
+  if (!_prRes.ok) { clearResults(); clearCalcDetail(); showProfitError(_prRes.error); return; }
   sanitizeUnitPrice();
   sanitizeSlicingCoef('slicingCoef');   // [完善v2·5批] 超默认上限仅 toast 照算
   const unitPrice = v(parseFloat(document.getElementById('unitPrice').value), (PDF_PRICES[document.getElementById('grade').value] || PDF_PRICES[document.getElementById('grade').value.replace(/^N/,'')] || 300));
   const platingCoef = v(parseFloat(document.getElementById('platingCoef').value), (PLATING_DEFAULTS[document.getElementById('plating').value] ?? 0.00016));
   const slicingCoef = v(parseFloat(document.getElementById('slicingCoef').value), 0.0004);
-  const sPR = v(parseFloat(document.getElementById('stockProfitRate').value), 1.05);
+  const sPR = parseFloat(document.getElementById('stockProfitRate').value);
   const sOQ = v(parseFloat(document.getElementById('stockOrderQty').value), 20000);
   const sFF = v(parseFloat(document.getElementById('stockFixtureFee').value), 0);
   
@@ -6453,6 +6719,9 @@ function calculateTile() {
     if (!_geoErr) renderTileHint();   // [A6] 覆盖 autoParse 绕过 onTileSpecChange 的路径；纯显示，不阻断
   }
   if (L<=0 || W<=0 || H<=0) { clearResults(); clearCalcDetail(); return; }
+  const _tileHoleD = parseFloat((document.getElementById('pfHoleDia')||{}).value)||0;
+  const _tileBodyMax = Math.max(L,W);
+  if ((document.getElementById('pfDrill')||{}).checked && _tileHoleD > 0 && _tileBodyMax > 0 && _tileHoleD > _tileBodyMax) { clearResults('孔径 '+_tileHoleD+' > 截面最大边 '+_tileBodyMax+'，已拒绝报价'); clearCalcDetail(); showToast('孔径 '+_tileHoleD+' > 截面最大边 '+_tileBodyMax+'，已拒绝报价','error',2600); return; }
   
   // 填入隐式字段
   document.getElementById('dimL').value = L;
@@ -6582,13 +6851,23 @@ function calculateTile() {
     sr = calcOne(unitPrice, _platingCoefAdj, slicingCoef, sQR, sPR, L, W, H, prodVol, prodArea, _tg.vol, _tg.kt, sOQ, sFF, 0, null, _tg.h, 0, _minPa, chamferFee+totalPf, _tileCore);   // [五路同侧·T2] 通用恒算（36/34 择优口径，瓦片余料恒 0）
     // [v5.6.43] 自定义库存方块：工艺费/芯回收/出刀积 全用快照坯自己的
     // [P1P2·20261112] 与方块对齐：用自定义坯自己的出刀（快照），不借自动 36/34 的
-    const _ktCT = (+_tileBlkSnap.k1) * (+_tileBlkSnap.k2) * (+_tileBlkSnap.k3);
-    const _customPfT = getProcessFees(L, H, Math.min(L,W,H), +_tileBlkSnap.k1, +_tileBlkSnap.k3, _ktCT, _tileBlkSnap.h);
-    const _customProcT = (_customPfT.grind + _customPfT.granule + _customPfT.carve + _customPfT.drill + _customPfT.laser + _customPfT.jet + _customPfT.shoulder + _customPfT.multiPunch);
-    const _customCoreT = Math.abs(_customPfT.core || 0);
-    customSr = calcOne(unitPrice, _platingCoefAdj, slicingCoef, sQR, sPR, L, W, H, prodVol, prodArea, _tileBlkSnap.vol, _ktCT, sOQ, sFF, 0, null, _tileBlkSnap.h, 0, _minPa, chamferFee+_customProcT, _customCoreT);   // 自定义库存方块（快照坯自己的出刀/料高/工艺费，余料恒 0）
+    const _customTT = getCustomStockKnifeT();
+    const _customCutT = computeFitCutting('tile', { L, W, H }, sbd, { t: _customTT });
+    if (_customCutT) {
+      const _ktCT = _customCutT.knifeTotal;
+      const _customPfT = getProcessFees(L, H, Math.min(L,W,H), _customCutT.c1, _customCutT.c3, _ktCT, _tileBlkSnap.h);
+      const _customProcT = (_customPfT.grind + _customPfT.granule + _customPfT.carve + _customPfT.drill + _customPfT.laser + _customPfT.jet + _customPfT.shoulder + _customPfT.multiPunch);
+      const _customCoreT = Math.abs(_customPfT.core || 0);
+      customSr = calcOne(unitPrice, _platingCoefAdj, slicingCoef, sQR, sPR, L, W, H, prodVol, prodArea, _tileBlkSnap.vol, _ktCT, sOQ, sFF, 0, null, _tileBlkSnap.h, 0, _minPa, chamferFee+_customProcT, _customCoreT);
+      if (customSr) {
+        customSr.scrapInfo = null; customSr.routeSpec = _tileBlkSnap.str; customSr._blkStr = _tileBlkSnap.str;
+        customSr._blkDims = _tileBlkSnap.str.split('*').map(Number); customSr.knifeTotal = _ktCT;
+        customSr.c1 = _customCutT.c1; customSr.c2 = _customCutT.c2; customSr.c3 = _customCutT.c3;
+        customSr.t1 = _customCutT.t1; customSr.t2 = _customCutT.t2; customSr.t3 = _customCutT.t3;
+        customSr._routeType = 'customStock';
+      }
+    }
     if (sr) sr.scrapInfo = null;
-    if (customSr) { customSr.scrapInfo = null; customSr.routeSpec = _tileBlkSnap.str; customSr._blkStr = _tileBlkSnap.str; customSr._blkDims = _tileBlkSnap.str.split('*').map(Number); customSr.knifeTotal = _ktCT; customSr._routeType = 'customStock'; }
   } else {
     sr = calcOne(unitPrice, _platingCoefAdj, slicingCoef, sQR, sPR, L, W, H, prodVol, prodArea, stockVol, kt, sOQ, sFF, sSPPv, null, sbd[2], 0, _minPa, chamferFee+totalPf, _tileCore);
   }
@@ -6634,7 +6913,8 @@ function calculateTile() {
       sbd, fbd, stockVol, fitVol, unitPrice, platingCoef: _platingCoefAdj,
       slicingCoef, qr: sQR, pr: sPR, oq: sOQ, ff: sFF, scrapPrice,
       chamferFee, minPa: _minPa, prodArea, swapUsed: _swapUsed, grindAxis: _grindAxis,
-      stockSr: sr, fitSr: fr, pf: (typeof _lastPf !== 'undefined') ? _lastPf : null, prodVol
+      stockSr: sr, fitSr: fr, customStockSr: customSr, pf: (typeof _lastPf !== 'undefined') ? _lastPf : null, prodVol,
+      routeKnife: { stock: getStockKnifeT(), fit: getFitKnifeThick(), custom: getCustomStockKnifeT(), fitCyl: getFitCylinderKnifeT(), customCyl: getCustomCylinderKnifeT() }
     };
   } catch (e) {}
   showSaveBanner();
@@ -6681,9 +6961,23 @@ function getLossRate(kt, oq) {
 function assembleFinalCost(raw, qr, pr, oq, ff) {
   const yieldCost = qr > 0 ? raw * (2 - qr) : 0;
   const quote = yieldCost * pr;
+  if (quote < 0) { const e = new Error('最终报价为负，已拒绝'); e.code = 'NEGATIVE_QUOTE_REJECTED'; throw e; }
   const totalValue = quote * oq + ff;
   return { yieldCost: yieldCost, quote: quote, totalValue: totalValue };
 }
+
+function runQuoteRoute(fn) {
+  try { return fn(); }
+  catch (e) {
+    if (e && (e.code === 'NEGATIVE_QUOTE_REJECTED' || e.code === 'HOLE_EXCEEDS_BODY')) {
+      clearResults(e.message); clearCalcDetail(); showToast(e.message, 'error', 2600); return;
+    }
+    throw e;
+  }
+}
+function calculate() { return runQuoteRoute(calculateCore); }
+function calculateDisc() { return runQuoteRoute(calculateDiscCore); }
+function calculateTile() { return runQuoteRoute(calculateTileCore); }
 
 // ===== [归一 R4] 圆片路线结果对象统一工厂 =====
 //   只做「装配」：rc / 材料净额 / 切片面积 / 各费项由调用处按原式算好后传入；
@@ -6751,6 +7045,14 @@ const CHAMFER_TIERS_DISC = [
   { min: 30, plain: 0.2, ring: 0.3 },
   { min: 18, hMin: 2, plain: 0.15, ring: 0.2 },
 ];
+// [2026-11-27 第8项 Tz4lrrs] 大小头专用常量表（与引擎 CHAMFER_TIERS_DISC_OBLONG 同构）：
+//   值 = 圆环同值，但来源必须分开 —— 以后改圆环不连带改大小头。
+const CHAMFER_TIERS_DISC_OBLONG = [
+  { min: 50, v: 1.0 },
+  { min: 40, v: 0.4 },
+  { min: 30, v: 0.3 },
+  { min: 18, hMin: 2, v: 0.2 },
+];
 // 命中第一档返回该档，否则 null（= 无档）；hMin 不满足时要 continue 而非 break
 function chamferTierOf(tiers, size, height) {
   for (let i = 0; i < tiers.length; i++) {
@@ -6816,6 +7118,8 @@ function clearCalcDetail() {
 var PARAM_MEM_KEY = 'hmcj_lastParams';
 function saveSettings(){
   try{
+    var _prSave = sanitizeProfitRate('stockProfitRate');
+    if (!_prSave.ok) { return; }
     var o = {
       unitPrice: (document.getElementById('unitPrice')||{}).value,
       stockQualifyRate: (document.getElementById('stockQualifyRate')||{}).value,
@@ -6834,6 +7138,7 @@ function loadSettings(){
     ids.forEach(function(id){
       var v = o[id];
       if(v===undefined || v===null || v==='') return;
+      if(id==='stockProfitRate'){ var _n=parseFloat(v); if(!isFinite(_n)||_n<=0) v=1.05; else if(_n<1) v=1+_n; else v=_n; }
       var el = document.getElementById(id);
       if(el) el.value = v;
     });
@@ -7010,7 +7315,7 @@ function renderCalcDetail(stock, fit) {
   html += '<div class="cd-line">① raw成本 = 净材料 ' + matNet.toFixed(4) + ' + 切片 ' + stock.slicingFee.toFixed(4) + ' + 电镀 ' + stock.platingFee.toFixed(4) + (chf>0.0001?' + 其他 ' + chf.toFixed(4):'') + ' = <span class="v">¥' + stock.rawCost.toFixed(4) + '</span></div>';
   var _lc = (2 - qr);
   html += '<div class="cd-line">② 合格率成本 = <span class="v">' + stock.rawCost.toFixed(4) + '</span> × ' + _lc.toFixed(2) + '（合格率' + qr + '→损耗系数(2−qr)' + _lc.toFixed(2) + '）= <span class="r">¥' + stock.yieldCost.toFixed(4) + '</span>  <span class="s">（含不良品摊销）</span></div>';
-  html += '<div class="cd-line">③ 利润率加成 = 合格率成本 <span class="v">' + stock.yieldCost.toFixed(4) + '</span> × 利润率 ' + pr + ' = <span class="r" style="font-size:15px">¥' + stock.quote.toFixed(4) + ' /片</span>  <span class="s">（最终单价）</span></div>';
+  html += '<div class="cd-line">③ 利润加成 = 合格率成本 <span class="v">' + stock.yieldCost.toFixed(4) + '</span> × 利润 ' + pr + ' = <span class="r" style="font-size:15px">¥' + stock.quote.toFixed(4) + ' /片</span>  <span class="s">（最终单价）</span></div>';
   html += '</div>';
 
   // 报价（单价见成本汇总③，此处仅算总货值）
@@ -7119,7 +7424,7 @@ function renderCalcDetail(stock, fit) {
     html += '<div class="cd-line">① raw成本 = 净材料 ' + fitMatNet.toFixed(4) + ' + 切片 ' + (fit.slicingFee||0).toFixed(4) + ' + 电镀 ' + (fit.platingFee||0).toFixed(4) + (fitChfTotal>0.0001?' + 其他 ' + fitChfTotal.toFixed(4):'') + ' = <span class="v">¥' + fitRaw.toFixed(4) + '</span></div>';
     const fitYc = fit.yieldCost || 0;
     html += '<div class="cd-line">② 合格率成本 = <span class="v">' + fitRaw.toFixed(4) + '</span> × ' + _lc.toFixed(2) + '（合格率' + qr + '→损耗系数(2−qr)' + _lc.toFixed(2) + '）= <span class="r">¥' + fitYc.toFixed(4) + '</span>  <span class="s">（含不良品摊销）</span></div>';
-    html += '<div class="cd-line">③ 利润率加成 = 合格率成本 <span class="v">' + fitYc.toFixed(4) + '</span> × 利润率 ' + pr + ' = <span class="r" style="font-size:15px">¥' + (fit.quote||0).toFixed(4) + ' /片</span>  <span class="s">（最终单价）</span></div>';
+    html += '<div class="cd-line">③ 利润加成 = 合格率成本 <span class="v">' + fitYc.toFixed(4) + '</span> × 利润 ' + pr + ' = <span class="r" style="font-size:15px">¥' + (fit.quote||0).toFixed(4) + ' /片</span>  <span class="s">（最终单价）</span></div>';
     html += '</div>';
 
     // 报价（单价见成本汇总③，此处仅算总货值）
@@ -7232,12 +7537,16 @@ function displayResults(stock, fit, customStock, prodVol, placeholderLabel) {   
   const t2v = parseFloat(document.getElementById('knifeThick2').value)||0.4;
   const t3v = parseFloat(document.getElementById('knifeThick3').value)||0.4;
 
-  const sbd = document.getElementById('stockBlock').value.trim();
+  const _suB = (typeof window !== 'undefined' && window.__stockBlankUsed) ? window.__stockBlankUsed : null;
+  const _suBOn = !!(_suB && _suB.str);
+  const sbd = _suBOn ? _suB.str : document.getElementById('stockBlock').value.trim();
   const fbd = document.getElementById('fitBlock').value.trim();
   const sbdDims = sbd.split('*').map(Number);
   const fbdDims = fbd.split('*').map(Number);
+  const _cutsB = _suBOn ? [parseInt(_suB.k1)||0, parseInt(_suB.k2)||0, parseInt(_suB.k3)||0] : [c1v,c2v,c3v];
+  const _ktB = _suBOn ? (parseInt(_suB.kt)||0) : (c1v*c2v*c3v);
   const csRoutes = [
-    {label: stock._isFitOnly ? '合适毛坯' : '通用毛坯', result:stock, blankSpec:sbd, blankDims:sbdDims, cuts:[c1v,c2v,c3v], thicknesses:[t1v,t2v,t3v], knifeTotal:c1v*c2v*c3v}
+    {label: stock._isFitOnly ? '合适毛坯（定制坯）' : '通用毛坯', result:stock, blankSpec:sbd, blankDims:sbdDims, cuts:_cutsB, thicknesses:[t1v,t2v,t3v], knifeTotal:_ktB}
   ];
   if (fit) {
     const _fc = window.__fitCut;
@@ -7245,10 +7554,13 @@ function displayResults(stock, fit, customStock, prodVol, placeholderLabel) {   
     const _fcThk = (_fc && _fc.t1) ? [_fc.t1,_fc.t2,_fc.t3] : [t1v,t2v,t3v];
     const _fcKt = (_fc && _fc.knifeTotal) ? _fc.knifeTotal : (c1v*c2v*c3v);
     csRoutes.push({label:'合适毛坯', result:fit, blankSpec:fbd, blankDims:fbdDims, cuts:_fcCuts, thicknesses:_fcThk, knifeTotal:_fcKt});
-  if (customStock) csRoutes.push({label:'自定义方块(库存)', result:customStock, blankSpec:(customStock.routeSpec || customStock._blkStr || ''), blankDims:(customStock._blkDims || []), cuts:[], thicknesses:[], knifeTotal:customStock.knifeTotal || (customStock.c1*customStock.c2*customStock.c3)});   // [五路同侧·B3] 方块侧第3卡
   }
+  if (customStock) csRoutes.push({label:'自定义方块(库存)', result:customStock, blankSpec:(customStock.routeSpec || customStock._blkStr || ''), blankDims:(customStock._blkDims || []), cuts:[], thicknesses:[], knifeTotal:customStock.knifeTotal || (customStock.c1*customStock.c2*customStock.c3)});   // [五路同侧·B3] 方块侧第3卡
   csRoutes.forEach(r => r.isBest = (r.result === _recRoute));   // [五路同侧·C2] 与 poRoutes 同规则
   buildCostStrip(csRoutes);
+  if (!customStock && window.__customBlankStatus && window.__customBlankStatus.status !== 'used') {
+    document.getElementById('costStrip').insertAdjacentHTML('beforeend', '<div class="cost-col" style="opacity:.62;border:1px dashed var(--sub2);border-radius:var(--radius);padding:8px 10px;min-width:150px"><div style="font-weight:600;font-size:13px">自定义库存坯（无效）</div><div style="font-size:12px;color:var(--sub)">' + (window.__customBlankStatus.input||'') + ' · 报价 — · 出刀 —</div><div style="font-size:12px;color:var(--warn)">' + (window.__customBlankStatus.reason||'') + '</div></div>');
+  }
 
   // === 毛坯参数 ===
   if (!stock._isFitOnly) stock.knifeTotal = c1v*c2v*c3v;
@@ -7294,15 +7606,37 @@ function stockWarnTexts(stock) {
     if (doubleT && stock.platingArea > doubleT) out.push('电镀面积 ' + stock.platingArea.toFixed(0) + 'mm² 超过 ' + doubleT + 'mm²，电镀费按 2 倍收');
     if (stock.totalBlankWeight > 300) out.push('毛坯总重约 ' + (stock.totalBlankWeight / 1000).toFixed(1) + ' 吨（超过 300kg），改用「合适毛坯」可能更省');
     var spr = parseFloat(document.getElementById('stockProfitRate').value);
-    if (spr < 1.0) out.push('利润率 ' + spr + ' 低于 1.0，这个价低于成本');
+    if (spr < 1.0) out.push('利润 ' + spr + ' 低于 1.0，这个价低于成本');
   } catch (e) {}
   return out;
 }
 function checkWarnings(stock, fit, knifeTotal, leadMsgs) {
   const ws = [];
+  // [2026-11-27 第10项 Tz3uv4g] 孔径 ≤ D1（1mm）人工核实提示（不改算价）。
+  //   ⚠ 必须在所有早退之前：本函数有 `if (knifeTotal<=0)` 与 `if (!stock)` 两个提前 return。
+  //   ⚠ 不能用 __el()：那是【引擎】的 API，老工具没有（实测 typeof __el === 'undefined'）。
+  //     老工具一律用 document.getElementById。
+  var _d1Msg = '';
+  if (typeof shapeMode !== 'undefined' && shapeMode === 'disc') {
+    var _pi = parseFloat((document.getElementById('ringInnerD')||{}).value);
+    var _pe = parseFloat((document.getElementById('pfHoleDia')||{}).value);
+    var _hIn = (isFinite(_pi) && _pi > 0) ? _pi : Infinity;
+    var _hEx = (isFinite(_pe) && _pe > 0) ? _pe : Infinity;
+    var _hMin = Math.min(_hIn, _hEx);
+    if (isFinite(_hMin) && _hMin <= 1) {
+      _d1Msg = '孔径 ' + _hMin + 'mm ≤ D1：打孔费按价目表档位（<1.5 一律 0.5 元/条）计算，仅作参考；请人工核实单颗打孔费用（如 打孔费0.2/颗）并填入命令';
+    }
+  }
+  function _d1Flash() {
+    if (!_d1Msg) return;
+    var _db = document.getElementById('warningsBox');
+    if (!_db) return;
+    _db.className = 'warn-box warn';
+    _db.innerHTML = (_db.innerHTML || '') + '<div><svg class="ic" aria-hidden="true"><use href="#ic-alert"/></svg> ' + _d1Msg + '</div>';
+  }
   // 出刀数为0（毛坯放不下产品）时优先提示，此时 sr 为 null 也不能漏
   if (knifeTotal <= 0) {
-    if (stock && stock._isFitOnly) return; // fit-only 已有橙字提示，不再写"无法放下"红字
+    if (stock && stock._isFitOnly) { _d1Flash(); return; } // fit-only 已有橙字提示
     if (stock) {
       // [P5] 主路线已有结果：0 刀来自用户自定义库存坯（5*5*5 装不下），提示但不吞掉其它警告
       var _bn = window.__blankNotUsed;
@@ -7311,10 +7645,11 @@ function checkWarnings(stock, fit, knifeTotal, leadMsgs) {
       const wbox = document.getElementById('warningsBox');
       wbox.className = 'warn-box warn';
       wbox.innerHTML = '<div><svg class="ic" aria-hidden="true"><use href="#ic-alert"/></svg> 毛坯装不下这个产品（一刀都排不出）；放大毛坯或改产品规格</div>';
+      _d1Flash();
       return;
     }
   }
-  if (!stock) { document.getElementById('warningsBox').innerHTML = ''; return; }
+  if (!stock) { if (!_d1Msg) document.getElementById('warningsBox').innerHTML = ''; _d1Flash(); return; }  // [第10项] 有D1提示时不清空
   if (Array.isArray(leadMsgs) && leadMsgs.length) ws.unshift.apply(ws, leadMsgs);
   ws.push.apply(ws, stockWarnTexts(stock));
   if (knifeTotal > 0 && knifeTotal < 100) ws.push('这批只出 ' + knifeTotal + ' 刀（不足 100 刀），已自动加切片费');
@@ -7344,6 +7679,7 @@ function checkWarnings(stock, fit, knifeTotal, leadMsgs) {
       ws.push('你写了「无心磨 ' + _centerlessPerBarOverride + '」，但方块/瓦片/异形不算无心磨，这行没生效');
     }
   }
+
   const wbox = document.getElementById('warningsBox');
   if (ws.length > 0) {
     const hasWarn = ws.some(w=>/#ic-alert|2 倍|装不下|低于成本|没生效|磨型费|不足最低/.test(w));
@@ -7351,8 +7687,22 @@ function checkWarnings(stock, fit, knifeTotal, leadMsgs) {
     wbox.className = 'warn-box ' + cls;
     wbox.innerHTML = ws.map(w => `<div>${w}</div>`).join('');
   } else { wbox.className = ''; wbox.innerHTML = ''; }
+  _d1Flash();   // [第10项] 孔径≤D1 提示追加到正常出口
 }
 
+function refreshSmartHint(){
+  var ctx = window.__lastParseCtx || {};
+  var h = document.getElementById('smartHint');
+  if (!h || ctx._unrecognized) return;
+  var qF = parseFloat((document.getElementById('stockOrderQty')||{}).value);
+  var qtyEff = ctx.qty || (isFinite(qF) && qF > 0);
+  var hasAny = ctx.spec || ctx.grade || ctx.plating || qtyEff || ctx.batch || ctx.cutDir || ctx.blankSpecOverride || ((ctx.blankSpecList||[]).length>0);
+  if (!hasAny) { h.style.display=''; h.innerHTML='<svg class="ic" aria-hidden="true"><use href="#ic-alert"/></svg> 没认出规格。写法：20*10*2（方块）/ D10*5（圆片）/ D20*D10*5（圆环）/ R外*R内*长*弦*壁（瓦片）'; return; }
+  var parts=[]; if(!ctx.spec)parts.push('规格'); if(!ctx.grade)parts.push('牌号'); if(!ctx.plating)parts.push('镀层'); if(!qtyEff)parts.push('数量');
+  var _sliceWord = ctx.sliceFeeWord || '切片费';
+  var _sliceHint = ctx.sliceFeeMissing ? _sliceWord + '未填有效数值，已忽略该手填项（仍正常出价）；要手填请写「' + _sliceWord + '999」' : '';
+  if(parts.length){var _blockAuto=(!ctx.spec||!ctx.grade||!ctx.plating||!qtyEff); h.style.display=''; h.innerHTML='<svg class="ic" aria-hidden="true"><use href="#ic-alert"/></svg> 还差：'+parts.join('、')+(_blockAuto?'；补上才自动报价':'，其余用默认值');} else if(_sliceHint){ h.style.display=''; h.innerHTML='<svg class="ic" aria-hidden="true"><use href="#ic-alert"/></svg> <span style="color:#c84a4a;font-weight:600">'+_sliceHint+'</span>'; } else { h.style.display='none'; h.innerHTML=''; }
+}
 function clearResults(reason) {
   const _reasonText = (reason && String(reason).trim()) ? String(reason).trim() : '';   // [v5.6.29] 场景化清场提示
   _discDrillFeePerPiece = 0; // 识别词典优化：清场时重置按片打孔费
@@ -7377,7 +7727,12 @@ function clearResults(reason) {
   document.getElementById('blankParamsStrip').innerHTML = '<div style="text-align:center;padding:12px;color:var(--sub2)">毛坯对比将在计算后显示</div>';
   document.getElementById('warningsBox').innerHTML = '';
   document.getElementById('warningsBox').innerHTML = '';
-  clearCalcDetail();
+    // [A3] 统一清识别回显，防非法输入残留旧报价
+  var _sr = document.getElementById('smartResult');
+  if (_sr) { _sr.style.display = 'none'; _sr.innerHTML = ''; }
+  // [A3] 清审计对象，防旧报价残留
+  try { window.__audit = null; } catch(e) {}
+clearCalcDetail();
 }
 
 // 毛坯装不下/无法计算时的红字预警（替代整片空白，避免"看不见=不计算"误判）
@@ -7446,6 +7801,7 @@ function setBatchMode(mode) {
 function onOrderQtyChange() {
   if (batchMode === 'auto') applyBatchSettings();
   recalcWithSlice();
+  if (typeof refreshSmartHint === 'function') refreshSmartHint();
 }
 
 // 统一的批量参数应用（方块和圆片通用）
@@ -8013,7 +8369,7 @@ function autoCalcDisc() {
     return;
   }
 
-  const t3 = 0.27; // 合适圆柱：恒用0.27多线刀厚（用户2026-07-25：所有合适毛坯不管什么情况都按0.27）
+  const t3 = getFitCylinderKnifeT(); // 合适圆柱：默认0.27；命令可独立覆盖
 
   // 推算圆柱刀数：高度 ≤ 29, 最佳接近 28
   let bestKnives = 0, bestH = 0;
@@ -8044,7 +8400,7 @@ function autoCalcDisc() {
       // 用户自定义圆柱坯：保留 cylD/cylH/cylPrice，按自定义 cylH 反算刀数
       const cD = parseFloat(document.getElementById('cylD').value) || D;
       const cH = _b1(parseFloat(document.getElementById('cylH').value) || bestH);
-      const customKnives = Math.max(1, Math.floor((cH - overhead) / (H + t3)));
+      const customKnives = Math.max(1, Math.floor((cH - overhead) / (H + getCustomCylinderKnifeT())));
       _cylKnives = customKnives;
       document.getElementById('cylBlankNote').textContent = `定制 · ${customKnives}刀 D${cD}×${_b1(cH)}`;
       // cylPrice：手动(data-manual)保留，否则按表价自动
@@ -8161,7 +8517,7 @@ function onCylManual(isPrice) {
   if (isPrice) cylPriceEl.setAttribute('data-manual', '1');
   const D = _discD || parseFloat(document.getElementById('discD').value) || 0;
   const H = _discH || parseFloat(document.getElementById('discH').value) || 0;
-  const t3 = 0.27; // 合适圆柱手动反算：恒用0.27（与 autoCalcDisc 同源，用户2026-07-25）
+  const t3 = getCustomCylinderKnifeT(); // 库存圆柱手动反算
   const cH = parseFloat(document.getElementById('cylH').value) || 0;
   if (D > 0 && H > 0 && cH > 0) {
     _cylKnives = Math.max(1, Math.floor((cH - 2.0) / (H + t3)));
@@ -8180,7 +8536,7 @@ function syncCylKnivesFromH() {
   const cH = parseFloat(document.getElementById('cylH').value) || 0;
   if (!(D > 3.5) || !(H > 0) || !(cH > 0)) return; // D≤3.5 无心磨无圆柱坯；参数不全不干预
   const cD = parseFloat(document.getElementById('cylD').value) || D;
-  const t3 = 0.27; // 与 autoCalcDisc(L6260)/onCylManual(L6387) 同源
+  const t3 = getCustomCylinderKnifeT(); // 与库存圆柱反算同源
   _cylKnives = Math.max(1, Math.floor((cH - 2.0) / (H + t3)));
   const _nEl = document.getElementById('cylBlankNote');
   if (_nEl) _nEl.textContent = `定制 · ${_cylKnives}刀 D${cD}×${cH}`;
@@ -8418,15 +8774,16 @@ function calcDiscKnives() {
   document.getElementById('knifeTotal').textContent = c1 * c2 * c3;
 
   // 合适毛坯（方案乙：一律 0.27 多线刀厚，用户2026-07-25）：统一料头1.5 + 凑整 + 0.5安全值
-  const FT = 0.27;
+  const _fitT = getFitKnifeThick();
+  const ft1 = _fitT.ft1, ft2 = _fitT.ft2, ft3 = _fitT.ft3;
   const endWaste = 1.5;
   const safetyMargin = 0.5;
-  const fc1 = computeDiscAxisKnives(bL, c1Size, FT);
-  const fc2 = computeDiscAxisKnives(bW, c2Size, FT);
-  const fc3 = computeDiscAxisKnives(bH, c3Size, FT);
-  let fitL = fc1 * (side + FT) + endWaste;
-  let fitW = fc2 * (discCutDir === 'axial' ? (side + FT) : (H + FT)) + endWaste;
-  let fitH = fc3 * (discCutDir === 'axial' ? (H + FT) : (side + FT)) + endWaste;
+  const fc1 = computeDiscAxisKnives(bL, c1Size, ft1);
+  const fc2 = computeDiscAxisKnives(bW, c2Size, ft2);
+  const fc3 = computeDiscAxisKnives(bH, c3Size, ft3);
+  let fitL = fc1 * (side + ft1) + endWaste;
+  let fitW = fc2 * (discCutDir === 'axial' ? (side + ft2) : (H + ft2)) + endWaste;
+  let fitH = fc3 * (discCutDir === 'axial' ? (H + ft3) : (side + ft3)) + endWaste;
   fitL = Math.ceil(fitL * 10) / 10 + safetyMargin;
   fitW = Math.ceil(fitW * 10) / 10 + safetyMargin;
   fitH = Math.ceil(fitH * 10) / 10 + safetyMargin;
@@ -8648,7 +9005,9 @@ function segmentForCenterless(barH, pH, kt, D) {
 }
 
 // 圆片专属 calculate
-function calculateDisc() {
+function calculateDiscCore() {
+  if (window.__profitError) { clearResults(); clearCalcDetail(); showProfitError(window.__profitError); return; }
+  if (__qtyGate()) return;
   window.__blankNotUsed = null;   // [P3] 防跨次残留
   if (_suppressAutoCalc) return;
   if (ensurePlating()) return;
@@ -8663,7 +9022,8 @@ function calculateDisc() {
   // 统一合格率计算（形状基础 + 几何因子 + 工艺因子，取最重不叠加）
   computeQualifyRate();
   sanitizeQualifyRate('stockQualifyRate');
-  sanitizeProfitRate('stockProfitRate');
+  var _prRes = sanitizeProfitRate('stockProfitRate');
+  if (!_prRes.ok) { clearResults(); clearCalcDetail(); showProfitError(_prRes.error); return; }
   sanitizeUnitPrice();
 
   const unitPrice = parseFloat(document.getElementById('unitPrice').value) || (PDF_PRICES[document.getElementById('grade').value] || PDF_PRICES[document.getElementById('grade').value.replace(/^N/,'')] || 300);
@@ -8671,7 +9031,7 @@ function calculateDisc() {
   const slicingCoef = (function(){var _v=parseFloat(document.getElementById('slicingCoef').value);return isNaN(_v)?0.0004:_v;})(); const sc = slicingCoef;
   const _rsp = parseFloat(document.getElementById('scrapPrice').value); const scrapPrice = isNaN(_rsp) ? 100 : _rsp;
   const sQR = parseFloat(document.getElementById('stockQualifyRate').value) || 0.95;
-  const sPR = parseFloat(document.getElementById('stockProfitRate').value) || 1.05;
+  const sPR = parseFloat(document.getElementById('stockProfitRate').value);
   const sOQ = parseFloat(document.getElementById('stockOrderQty').value) || 20000;
   const sFF = parseFloat(document.getElementById('stockFixtureFee').value) || 0;
 
@@ -8682,10 +9042,18 @@ function calculateDisc() {
   let chamferNeeded = false, autoChamfer = 0;
   const _pfDrillEl = document.getElementById('pfDrill');
   const _pfHoleEl = document.getElementById('pfHoleDia');
+  const _holeD = parseFloat((_pfHoleEl || {}).value) || 0;
+  const _innerD = parseFloat((document.getElementById('ringInnerD') || {}).value) || 0;
+  const _bodyMax = _discIsStepped ? Math.max(D, _discStepD1 || 0, _discStepD2 || 0) : D;
+  if (_innerD > 0 && _bodyMax > 0 && _innerD > _bodyMax) { clearResults('孔径 '+_innerD+' > 截面最大边 '+_bodyMax+'，已拒绝报价'); clearCalcDetail(); showToast('孔径 '+_innerD+' > 截面最大边 '+_bodyMax+'，已拒绝报价','error',2600); return; }
+  if (_pfDrillEl && _pfDrillEl.checked && _holeD > 0 && _bodyMax > 0 && _holeD > _bodyMax) { clearResults('孔径 '+_holeD+' > 截面最大边 '+_bodyMax+'，已拒绝报价'); clearCalcDetail(); showToast('孔径 '+_holeD+' > 截面最大边 '+_bodyMax+'，已拒绝报价','error',2600); return; }
   // [v5.6.38] 补「有内径」分支：v5.6.34 起内径由 ringInnerD 承载、不再写 pfHoleDia，旧判据会把纯内径圆环误判成普通圆片（掉一档）
   const _isRingOrStep = _discIsStepped || (parseFloat((document.getElementById('ringInnerD') || {}).value) || 0) > 0 || (!!_pfDrillEl && _pfDrillEl.checked && !!_pfHoleEl && (parseFloat(_pfHoleEl.value) || 0) > 0);
-  const _cfTierD = chamferTierOf(CHAMFER_TIERS_DISC, D, H);
-  if (_cfTierD) { chamferNeeded = true; autoChamfer = _isRingOrStep ? _cfTierD.ring : _cfTierD.plain; }
+  // [2026-11-27 第8项] 三档分离：大小头走独立表，其余带孔走 ring，普通走 plain（与引擎同构）
+  const _cfTierD = _discIsStepped
+    ? chamferTierOf(CHAMFER_TIERS_DISC_OBLONG, D, H)
+    : chamferTierOf(CHAMFER_TIERS_DISC, D, H);
+  if (_cfTierD) { chamferNeeded = true; autoChamfer = _discIsStepped ? _cfTierD.v : (_isRingOrStep ? _cfTierD.ring : _cfTierD.plain); }
   if (chamferNeeded) {
     chamferHint.textContent = '（自动）';
     chamferHint.style.color = 'var(--blue-dark)';
@@ -8798,7 +9166,11 @@ function calculateDisc() {
   //  （GC-EXT54：34 档通用 85.13 < 36 档 90.00 → 选 34；而成交走圆柱时 36 档 rc 低 0.2577/片）。
   //  改为：逐档完整算三路线 → 取该档成交最优 quote → 跨档取最低 → 再以该档重算成交明细。
   //  下面把 Phase4/5/6 依赖的常量前移，供循环内逐档试算（纯计算，不写 DOM）。
-  const FT = 0.27;                 // 合适毛坯固定刀厚（原在 Phase4 声明）
+  const FT = 0.27;                 // 保留默认值，仅作兜底
+  const _fitT = getFitKnifeThick();
+  const FIT_T1 = _fitT.ft1, FIT_T2 = _fitT.ft2, FIT_T3 = _fitT.ft3;
+  const FIT_CYL_T = getFitCylinderKnifeT();
+  const CUSTOM_CYL_T = getCustomCylinderKnifeT();
   const endWaste = 1.5, safetyMargin = 0.5;
   // 🔴 [2026-10-12 · 修 cyl 状态污染 · GC-046 对拍 FAIL −0.140748] 取快照**之前**按当前
   //   DOM 状态刷新一次圆柱坯推算。原缺陷链：
@@ -8873,6 +9245,14 @@ function calculateDisc() {
     if (document.getElementById('pfDrill')?.checked) {
       const heightKnives = discCutDir === 'axial' ? prodC3 : c2v;
       const blankHeightAxis = o.barH;
+      // [2026-11-27 Tz2mfw6] 与引擎同改：打孔 /条 优先于孔径（决策 3=C）。
+      if (typeof _drillPerBar !== 'undefined' && _drillPerBar) {
+        const _pdb = pfManualOrCalc('pfDrillManual', 0);
+        if (_pdb > 0 && heightKnives > 0) {
+          drillFee = _pdb / heightKnives;
+          return { c2: c2v, prodC3, segCutFee, segDrill, segInfo, grindFee, drillFee, coreRecovery };
+        }
+      }
       const _holes = [];
       if (_discHoleInner > 0) _holes.push(_discHoleInner);
       if (_discHoleExtra > 0 && !(_discHoleInner > 0 && _discHoleExtra === _discHoleInner)) _holes.push(_discHoleExtra);
@@ -8886,7 +9266,7 @@ function calculateDisc() {
   //   老板 2026-11-11：任何方坯都是三刀（c1*c2*c3），前段计算同一套；只有圆柱坯是一刀（cylKnives）
   const _fitAxisDims = (discCutDir === 'axial') ? [side, side, H] : [side, H, side];
   const _fitCands = [[64,54,36],[65,55,38]]
-    .map(b => fitCalcWithBase(_fitAxisDims[0], _fitAxisDims[1], _fitAxisDims[2], b, FT, FT, FT))
+    .map(b => fitCalcWithBase(_fitAxisDims[0], _fitAxisDims[1], _fitAxisDims[2], b, FIT_T1, FIT_T2, FIT_T3))
     .filter(Boolean);
   let _fitWin = _fitCands[0] || null;
   if (_fitCands.length === 2) {
@@ -8895,21 +9275,20 @@ function calculateDisc() {
   }
   const _fitFallback = !_fitWin;
   const _fitR10 = (v) => Math.ceil((v - 1e-10) * 10) / 10;
-  const fitC1 = _fitWin ? _fitWin.k1 : computeDiscAxisKnives(64, _fitAxisDims[0], FT);
-  const fitC2 = _fitWin ? _fitWin.k2 : computeDiscAxisKnives(54, _fitAxisDims[1], FT);
-  const fitC3 = _fitWin ? _fitWin.k3 : computeDiscAxisKnives(36, _fitAxisDims[2], FT);
+  const fitC1 = _fitWin ? _fitWin.k1 : computeDiscAxisKnives(64, _fitAxisDims[0], FIT_T1);
+  const fitC2 = _fitWin ? _fitWin.k2 : computeDiscAxisKnives(54, _fitAxisDims[1], FIT_T2);
+  const fitC3 = _fitWin ? _fitWin.k3 : computeDiscAxisKnives(36, _fitAxisDims[2], FIT_T3);
   const fitKT = fitC1 * fitC2 * fitC3;
   const _fitSize = _fitWin ? _fitWin.size
-    : _fitR10((_fitAxisDims[0] + FT) * fitC1 + 2.0).toFixed(1) + '*' + _fitR10((_fitAxisDims[1] + FT) * fitC2 + 2.0).toFixed(1) + '*' + _fitR10((_fitAxisDims[2] + FT) * fitC3 + 2.0).toFixed(1);
-  window.__fitCut = { shape:'disc', c1:fitC1, c2:fitC2, c3:fitC3, t1:FT, t2:FT, t3:FT, knifeTotal:fitKT, dir:discCutDir, fitFallback:_fitFallback };
+    : _fitR10((_fitAxisDims[0] + FIT_T1) * fitC1 + 2.0).toFixed(1) + '*' + _fitR10((_fitAxisDims[1] + FIT_T2) * fitC2 + 2.0).toFixed(1) + '*' + _fitR10((_fitAxisDims[2] + FIT_T3) * fitC3 + 2.0).toFixed(1);
+  window.__fitCut = { shape:'disc', c1:fitC1, c2:fitC2, c3:fitC3, t1:FIT_T1, t2:FIT_T2, t3:FIT_T3, knifeTotal:fitKT, dir:discCutDir, fitFallback:_fitFallback };
   if (fitKT > 0) document.getElementById('fitBlock').value = _fitSize;
   for (const gb of [...GENERIC_BLANKS, ...customBlkArr]) {
     const isCustomRound = isCustomDisc && gb.length === 3 && gb[0] === curStkParts[0] && gb[1] === curStkParts[1] && gb[2] === curStkParts[2];
     const _gbL = gb[0], _gbW = gb[1], _gbH = gb[2];
     // 对当前毛坯算出刀（使用独立刀厚）
-    const _t1 = parseFloat(document.getElementById('knifeThick1').value) || 0.4;
-    const _t2 = parseFloat(document.getElementById('knifeThick2').value) || 0.4;
-    const _t3 = parseFloat(document.getElementById('knifeThick3').value) || 0.4;
+    const _routeT = isCustomRound ? getCustomStockKnifeT() : getStockKnifeT();
+    const _t1 = _routeT[0], _t2 = _routeT[1], _t3 = _routeT[2];
     let _c1, _c2, _c3;
     if (discCutDir === 'axial') {
       _c1 = Math.floor((_gbL - 1.5) / (side + _t1));
@@ -9005,7 +9384,7 @@ function calculateDisc() {
       const _rSlice = sliceFeeOf(_rBarSlice, sc) + discSliceFee;
       // [v5.6.41] 合适方坯试算：加工费按「合适方坯自己的坯高轴 / 出刀」算，不借通用那份
       const _rbH = (discCutDir === 'axial') ? _rpH : _rpW;
-      const _fFit = _discRouteFees({ barH: _rbH, c2: _pC2, c3: _pC3, blankHeightAxis: _rbH, t3: FT });
+      const _fFit = _discRouteFees({ barH: _rbH, c2: _pC2, c3: _pC3, blankHeightAxis: _rbH, t3: FIT_T3 });
       const _rDrill = (_discDrillFeePerPiece > 0) ? _discDrillFeePerPiece : _fFit.drillFee;
       const _rMatNet = _rMat + _fFit.coreRecovery;   // [v5.6.39] 芯回收折进材料净额
       const _rRaw = _rMatNet + _rSlice + platingFee + chamferFee + _fFit.grindFee + discShoulderFee
@@ -9017,7 +9396,7 @@ function calculateDisc() {
       const _cVol = 3.14 * (cylDVal / 2) * (cylDVal / 2) * cylHVal;
       const _cMat = materialPerPiece(_cVol, cylPriceVal, cylKnives).perPiece;
       // [v5.6.41] 圆柱坯试算：加工费按「圆柱坯自己的坯高轴(坯长) / 刀数」算
-      const _fCyl = _discRouteFees({ barH: cylHVal, c2: cylKnives, c3: cylKnives, blankHeightAxis: cylHVal, t3: FT });
+      const _fCyl = _discRouteFees({ barH: cylHVal, c2: cylKnives, c3: cylKnives, blankHeightAxis: cylHVal, t3: FIT_CYL_T });
       const _cDrill = (_discDrillFeePerPiece > 0) ? _discDrillFeePerPiece : _fCyl.drillFee;
       const _cMatNet = _cMat + _fCyl.coreRecovery;   // [v5.6.39] 芯回收折进材料净额
       const _cRaw = _cMatNet + cylSliceFeeStd + platingFee + chamferFee + _fCyl.grindFee + discShoulderFee
@@ -9045,7 +9424,7 @@ function calculateDisc() {
         platingArea: prodArea, effPa, minPa: _minPa,
         platingFee, chamferFee, grindFee: _grindFee, drillFee: _drillFee, coreRecovery: _coreRecovery, shoulderFee: discShoulderFee, segCutFee: _segCutFee, segInfo: _segInfo, discProcFee,
         scrapInfo: _scr, lossRate: getLossRate(_kt, sOQ),
-        extra: { knifeTotal: _kt, routeSpec: curStk, _blkDims: curStkParts, _routeType: 'customStock' }
+        extra: { knifeTotal: _kt, routeSpec: curStk, _blkDims: curStkParts, _routeType: 'customStock', t1: _t1, t2: _t2, t3: _t3 }
       });
     }
     if (!isCustomRound && (!stockResult || _dealQuote < bestDealQuote - DEAL_TIE_EPS || (_dealTie && _bv < bestStockBlockVol))) {
@@ -9124,7 +9503,7 @@ function calculateDisc() {
   const fitSingleMat = fitMat.perPiece;
   // [v5.6.41] 合适方坯：加工费（无心磨 / 打孔·套孔 / 芯回收 / 分段）全部按合适方坯自己的坯高轴与出刀算
   const _fbH = (discCutDir === 'axial') ? (fbd[2] || 0) : (fbd[1] || 0);
-  const _fitFees = _discRouteFees({ barH: _fbH, c2: fitC2, c3: fitC3, blankHeightAxis: _fbH, t3: FT });
+  const _fitFees = _discRouteFees({ barH: _fbH, c2: fitC2, c3: fitC3, blankHeightAxis: _fbH, t3: FIT_T3 });
   const _fitDrill = (_discDrillFeePerPiece > 0) ? _discDrillFeePerPiece : _fitFees.drillFee;
   const fitRawCost = fitSingleMat + fitTotalSlice + platingFee + chamferFee + _fitFees.grindFee + discShoulderFee + _fitDrill + _fitFees.coreRecovery + _fitFees.segCutFee + discProcFee;
   const _fitAf = assembleFinalCost(fitRawCost, sQR, sPR, sOQ, sFF);
@@ -9141,7 +9520,7 @@ function calculateDisc() {
     platingArea: prodArea, effPa, minPa: _minPa,
     platingFee, chamferFee, grindFee: _fitFees.grindFee, drillFee: _fitDrill, coreRecovery: _fitFees.coreRecovery, shoulderFee: discShoulderFee, segCutFee: _fitFees.segCutFee, segInfo: _fitFees.segInfo, discProcFee,
     scrapInfo: null, lossRate: fitLossRate,
-    extra: { c1: fitC1, c2: fitC2, c3: fitC3, t1: FT, t2: FT, t3: FT, knifeTotal: fitKT }
+    extra: { c1: fitC1, c2: fitC2, c3: fitC3, t1: FIT_T1, t2: FIT_T2, t3: FIT_T3, knifeTotal: fitKT }
   });
 
   // ===== Phase 6: 方案3 合适圆柱毛坯 =====
@@ -9154,7 +9533,7 @@ function calculateDisc() {
     // 圆柱切片：只有圆面切片，无方磨圆
     const cylSliceFee = discSliceArea * sc;
     // [v5.6.41] 合适圆柱：加工费按「圆柱坯自己的坯长 / 刀数」算（旧实现直接借通用方坯那份）
-    const _cylFees = _discRouteFees({ barH: cylHVal, c2: cylKnives, c3: cylKnives, blankHeightAxis: cylHVal, t3: FT });
+    const _cylFees = _discRouteFees({ barH: cylHVal, c2: cylKnives, c3: cylKnives, blankHeightAxis: cylHVal, t3: FIT_CYL_T });
     const _cylDrill = (_discDrillFeePerPiece > 0) ? _discDrillFeePerPiece : _cylFees.drillFee;
     const cylRawCost = cylSingleMat + cylSliceFee + platingFee + chamferFee + _cylFees.grindFee + discShoulderFee + _cylDrill + _cylFees.coreRecovery + _cylFees.segCutFee + discProcFee;
     const _cylAf = assembleFinalCost(cylRawCost, sQR, sPR, sOQ, sFF);
@@ -9172,7 +9551,7 @@ function calculateDisc() {
       platingArea: prodArea, effPa, minPa: _minPa,
       platingFee, chamferFee, grindFee: _cylFees.grindFee, drillFee: _cylDrill, coreRecovery: _cylFees.coreRecovery, shoulderFee: discShoulderFee, segCutFee: _cylFees.segCutFee, segInfo: _cylFees.segInfo, discProcFee,
       scrapInfo: null, lossRate: cylLossRate,
-      extra: { t1: FT, t2: FT, t3: FT, cylKnives: cylKnives, routeSpec: 'D' + cylDVal + '×' + _b1(cylHVal) + 'mm（' + cylKnives + '刀）' }
+      extra: { t1: FIT_CYL_T, t2: FIT_CYL_T, t3: FIT_CYL_T, cylKnives: cylKnives, routeSpec: 'D' + cylDVal + '×' + _b1(cylHVal) + 'mm（' + cylKnives + '刀）' }
     });
   }
 
@@ -9182,13 +9561,13 @@ function calculateDisc() {
   let customCylResult = null;
   if (D > 3.5 && _customCylSnap && _customCylSnap.D > 0 && _customCylSnap.H > 0 && _customCylSnap.price > 0) {
     const cD = _customCylSnap.D, cH = _customCylSnap.H, cP = _customCylSnap.price;
-    const cKn = Math.max(1, Math.floor((cH - 2.0) / (H + FT)));   // [五路同侧·bugfix] t3 未在 calculateDisc 作用域声明（shim 静默兜底致字符串拼接）；FT=0.27 与 cylResult/onCylManual 同口径
+    const cKn = Math.max(1, Math.floor((cH - 2.0) / (H + CUSTOM_CYL_T)));   // [五路同侧·bugfix] t3 未在 calculateDisc 作用域声明（shim 静默兜底致字符串拼接）；FT=0.27 与 cylResult/onCylManual 同口径
     const cVol = 3.14 * (cD/2) * (cD/2) * cH;
     const cMat = materialPerPiece(cVol, cP, cKn);
     const cWeight = cMat.weight, cBlankPrice = cMat.price, cSingleMat = cMat.perPiece;
     const cSliceFee = discSliceArea * sc;
     // [v5.6.41] 自定义圆柱：加工费按「该自定义圆柱自己的坯长 / 刀数」算
-    const _cCylFees = _discRouteFees({ barH: cH, c2: cKn, c3: cKn, blankHeightAxis: cH, t3: FT });
+    const _cCylFees = _discRouteFees({ barH: cH, c2: cKn, c3: cKn, blankHeightAxis: cH, t3: CUSTOM_CYL_T });
     const _cCylDrill = (_discDrillFeePerPiece > 0) ? _discDrillFeePerPiece : _cCylFees.drillFee;
     const cRaw = cSingleMat + cSliceFee + platingFee + chamferFee + _cCylFees.grindFee + discShoulderFee + _cCylDrill + _cCylFees.coreRecovery + _cCylFees.segCutFee + discProcFee;
     const _cAf = assembleFinalCost(cRaw, sQR, sPR, sOQ, sFF);
@@ -9201,7 +9580,7 @@ function calculateDisc() {
       platingArea: prodArea, effPa, minPa: _minPa,
       platingFee, chamferFee, grindFee: _cCylFees.grindFee, drillFee: _cCylDrill, coreRecovery: _cCylFees.coreRecovery, shoulderFee: discShoulderFee, segCutFee: _cCylFees.segCutFee, segInfo: _cCylFees.segInfo, discProcFee,
       scrapInfo: null, lossRate: getLossRate(cKn, sOQ),
-      extra: { t1: FT, t2: FT, t3: FT, cylKnives: cKn, routeSpec: 'D' + cD + '×' + _b1(cH) + 'mm（' + cKn + '刀）', isCustom: true, _routeType: 'customCyl' }
+      extra: { t1: CUSTOM_CYL_T, t2: CUSTOM_CYL_T, t3: CUSTOM_CYL_T, cylKnives: cKn, routeSpec: 'D' + cD + '×' + _b1(cH) + 'mm（' + cKn + '刀）', isCustom: true, _routeType: 'customCyl' }
     });
   }
 
@@ -9222,6 +9601,26 @@ function calculateDisc() {
   } : null;
   // [P3] 圆片/圆环：填了库存坯但排不出刀 → 提示
   window.__blankNotUsed = (isCustomDisc && !customStockResult) ? (_customDiscSpec || null) : null;
+  window.__customBlankStatus = isCustomDisc ? (customStockResult ? { input: _customDiscSpec || '', status: 'used', reason: '' } : { input: _customDiscSpec || '', status: 'invalid_small', reason: '库存坯装不下/排不出刀（合法降级，不按 0 元/不借 fit 价）' }) : null;
+  // ===== [D4-20261130] 圆片磨型费（独立 shapeGrindFee，元/片，费后直接加，按 G8 断言不放大）=====
+  var _txtSg = (document.getElementById('smartInput') ? (document.getElementById('smartInput').value || '') : '');
+  var _sgPasses = parseInt(document.getElementById('pfGrindPasses').value); if (isNaN(_sgPasses)) _sgPasses = 1;
+  var _sgM = _txtSg.match(/磨型\s*(\d+)(?!\s*(?:道|次|遍))/);
+  if (_sgM && !/道|次|遍/.test(_sgM[0])) { var _sgPn = parseInt(_sgM[1], 10); if (!isNaN(_sgPn)) _sgPasses = _sgPn; }
+  var _sgManual = /磨型费|磨型价格/.test(_txtSg) ? (parseFloat((document.getElementById('pfGrindManual') || {}).value) || 0) : 0;
+  var _sgAxisVal = (_grindAxis === 'W') ? side : (_grindAxis === 'H' ? H : D);
+  var _sgOn = !!document.getElementById('pfGrind')?.checked || /磨型/.test(_txtSg) || _sgManual > 0;
+  var _shapeGrindFee = (_sgOn && _sgPasses > 0) ? (_sgManual > 0 ? _sgManual : 0.0025 * _sgPasses * _sgAxisVal) : 0;
+  if (_shapeGrindFee > 0) {
+    [stockResult, fitResult, cylResult, customCylResult, customStockResult].forEach(function(r){
+      if (!r) return;
+      r.shapeGrindFee = _shapeGrindFee;
+      r.grindPasses = _sgPasses;
+      r.yieldCost = (r.yieldCost || 0) + _shapeGrindFee;
+      r.quote = (r.quote || 0) + _shapeGrindFee;
+      r.totalValue = (r.totalValue || 0) + _shapeGrindFee * sOQ;
+    });
+  }
   displayDiscResults(stockResult, fitResult, cylResult, prodVol, knifeTotal, customCylResult, customStockResult);   // [五路同侧·A4a] 第4卡：自定义圆柱(库存)
   // —— 审计只读钩子（零算法改动，仅暴露 disc 权威结果供字段级对账）——
   try {
@@ -9238,6 +9637,7 @@ function calculateDisc() {
       stockSr: stockResult, fitSr: fitResult, cylSr: cylResult, pf: _lastPf, prodVol,
       // [收尾] 自定义两条路线也透出（只透出已有对象，不参与任何计算；让 A/B 能看见它们）
       customStockSr: customStockResult, customCylSr: customCylResult,
+      routeKnife: { stock: getStockKnifeT(), fit: getFitKnifeThick(), custom: getCustomStockKnifeT(), fitCyl: getFitCylinderKnifeT(), customCyl: getCustomCylinderKnifeT() },
       // [v5.6.41] 五路线加工费明细（各算各的，供对拍/证据；不改算价）
       routeFees: {
         stock: stockResult ? { grindFee: stockResult.grindFee, drillFee: stockResult.drillFee, coreRecovery: stockResult.coreRecovery, segCutFee: stockResult.segCutFee } : null,
@@ -9317,12 +9717,16 @@ function displayDiscResults(stock, fit, cyl, prodVol, knifeTotal, customCyl, cus
   const t2dv = parseFloat(document.getElementById('knifeThick2').value)||0.4;
   const t3dv = parseFloat(document.getElementById('knifeThick3').value)||0.4;
 
-  const sbdD = document.getElementById('stockBlock').value.trim();
+  const _suD = (typeof window !== 'undefined' && window.__stockBlankUsed) ? window.__stockBlankUsed : null;
+  const _suDOn = !!(_suD && _suD.str);
+  const sbdD = _suDOn ? _suD.str : document.getElementById('stockBlock').value.trim();
   const fbdD = document.getElementById('fitBlock').value.trim();
   const sbdDimsD = sbdD.split('*').map(Number);
   const fbdDimsD = fbdD.split('*').map(Number);
+  const _cutsD = _suDOn ? [parseInt(_suD.k1)||0, parseInt(_suD.k2)||0, parseInt(_suD.k3)||0] : [c1dv,c2dv,c3dv];
+  const _ktD = _suDOn ? (parseInt(_suD.kt)||0) : (c1dv*c2dv*c3dv);
   const csRoutes = [
-    {label:'通用方块', result:stock, blankSpec:sbdD, blankDims:sbdDimsD, cuts:[c1dv,c2dv,c3dv], thicknesses:[t1dv,t2dv,t3dv], knifeTotal:c1dv*c2dv*c3dv}
+    {label:'通用方块', result:stock, blankSpec:sbdD, blankDims:sbdDimsD, cuts:_cutsD, thicknesses:[t1dv,t2dv,t3dv], knifeTotal:_ktD}
   ];
   if (fit) {
     const _fc = window.__fitCut;
@@ -9349,9 +9753,12 @@ function displayDiscResults(stock, fit, cyl, prodVol, knifeTotal, customCyl, cus
   const csBestQ = Math.min(...csRoutes.map(r => r.result.quote));
   csRoutes.forEach(r => r.isBest = (r.result === _recRoute));   // [五路同侧·C2] 与 poRoutes 同规则（按订单数量推荐）
   buildCostStrip(csRoutes);   // [v5.6.32] 圆片/圆环/大小头成本构成渲染（v5.6.25 L8719 有，迁移中丢失；只补渲染，算价零改动）
+  if (!customStockResult && window.__customBlankStatus && window.__customBlankStatus.status !== 'used') {
+    document.getElementById('costStrip').insertAdjacentHTML('beforeend', '<div class="cost-col" style="opacity:.62;border:1px dashed var(--sub2);border-radius:var(--radius);padding:8px 10px;min-width:150px"><div style="font-weight:600;font-size:13px">自定义库存坯（无效）</div><div style="font-size:12px;color:var(--sub)">' + (window.__customBlankStatus.input||'') + ' · 报价 — · 出刀 —</div><div style="font-size:12px;color:var(--warn)">' + (window.__customBlankStatus.reason||'') + '</div></div>');
+  }
 
   // === 毛坯参数 ===
-  stock.knifeTotal = c1dv*c2dv*c3dv;
+  stock.knifeTotal = _ktD;
   if (fit) fit.knifeTotal = (window.__fitCut && window.__fitCut.knifeTotal) ? window.__fitCut.knifeTotal : (c1dv*c2dv*c3dv);
   const _sdv = parseFloat(document.getElementById('slicingCoef').value); const scdv = isNaN(_sdv) ? 0.0004 : _sdv;
   const _pdv = parseFloat(document.getElementById('platingCoef').value); const pcdv = isNaN(_pdv) ? (PLATING_DEFAULTS[document.getElementById('plating').value] ?? 0.00016) : _pdv;
@@ -9424,14 +9831,19 @@ function renderDiscCalcDetail(stock, fit, cyl, knifeTotal, customCyl, customStoc
   const pc = parseFloat(document.getElementById('platingCoef').value); const pC = isNaN(pc)?(PLATING_DEFAULTS[document.getElementById('plating').value] ?? 0.00016):pc;
   const cylP = parseFloat(document.getElementById('cylPrice').value) || getCylPrice(_discD, grade);
 
-  // 收集三条路线数据
+  // 收集三条路线数据（通用路线规格/刀数/出刀一律取 __stockBlankUsed，不读用户库存坯）
+  const _suR = (typeof window !== 'undefined' && window.__stockBlankUsed) ? window.__stockBlankUsed : null;
+  const _suROn = !!(_suR && _suR.str);
+  const _ktR = _suROn ? (parseInt(_suR.kt)||0) : knifeTotal;
+  const _specR = (_suR && _suR.str) || '';
+  const _cutsR = (_suR && _suR.str) ? [parseInt(_suR.k1)||0, parseInt(_suR.k2)||0, parseInt(_suR.k3)||0] : [0,0,0];
   const routes = [
-    {title:'通用方块', res:stock, kt:knifeTotal, isCyl:false, label:'stock'}
+    {title:'通用方块', res:stock, kt:_ktR, isCyl:false, label:'stock', blankSpec:_specR, cuts:_cutsR}
   ];
-  if (fit) routes.push({title:'合适方块', res:fit, kt:(window.__fitCut && window.__fitCut.knifeTotal) ? window.__fitCut.knifeTotal : knifeTotal, isCyl:false, label:'fit'});
+  if (fit) routes.push({title:'合适方块', res:fit, kt:(window.__fitCut && window.__fitCut.knifeTotal) ? window.__fitCut.knifeTotal : knifeTotal, isCyl:false, label:'fit', blankSpec:(document.getElementById('fitBlock').value||'').trim(), cuts:[(window.__fitCut && window.__fitCut.c1)||0,(window.__fitCut && window.__fitCut.c2)||0,(window.__fitCut && window.__fitCut.c3)||0]});
   if (cyl) routes.push({title:'合适圆柱', res:cyl, kt:cyl.cylKnives||0, isCyl:true, label:'cyl'});
   if (customCyl) routes.push({title:'自定义圆柱(库存)', res:customCyl, kt:customCyl.cylKnives||0, isCyl:true, label:'customCyl'});   // [五路同侧·A4a] 第4路
-  if (customStockResult) routes.push({title:'自定义方块(库存)', res:customStockResult, kt:customStockResult.knifeTotal||0, isCyl:false, label:'customStock'});   // [五路同侧] 第5路
+  if (customStockResult) routes.push({title:'自定义方块(库存)', res:customStockResult, kt:customStockResult.knifeTotal||0, isCyl:false, label:'customStock', blankSpec:(customStockResult.routeSpec || customStockResult._blkStr || ''), cuts:[customStockResult.c1||0, customStockResult.c2||0, customStockResult.c3||0]});   // [五路同侧] 第5路
 
   // 提前扫描：哪些线路有可选行（用于 visibility:hidden 对齐）
   let anyScrap = false, anyBarSlice = false, anyOther = false;
@@ -9456,7 +9868,7 @@ function renderDiscCalcDetail(stock, fit, cyl, knifeTotal, customCyl, customStoc
   const dirLabel = {axial:'轴向', radial:'径向'}[discCutDir] || discCutDir;
   cd += '<div class="cd-title">&#x25CF; D' + D + '×' + H + ' ' + dirLabel + '  ' + grade + ' · ' + plating;
   cd += '  <span style="font-weight:400;color:var(--sub)">' + (oq||0) + '片</span></div>';
-  cd += '<div class="cd-line"><span class="s">' + dirLabel + ' · 方条' + _discSquareSide.toFixed(2) + 'mm · 出刀' + knifeTotal + '刀/块 · 刀厚' + t1.toFixed(2)+'/'+t2.toFixed(2)+'/'+t3.toFixed(2)+'mm</span></div>';
+  cd += '<div class="cd-line"><span class="s">' + dirLabel + ' · 方条' + _discSquareSide.toFixed(2) + 'mm · 出刀' + _ktR + '刀/块 · 刀厚' + t1.toFixed(2)+'/'+t2.toFixed(2)+'/'+t3.toFixed(2)+'mm</span></div>';
   cd += '</div>';
 
   // [v5.6.02] disc刀厚明细：补fit路线双路线展示（与方块面板一致）
@@ -9464,16 +9876,16 @@ function renderDiscCalcDetail(stock, fit, cyl, knifeTotal, customCyl, customStoc
   const fitT1d = (_fc && _fc.t1) ? _fc.t1 : t1;
   const fitT2d = (_fc && _fc.t2) ? _fc.t2 : t2;
   const fitT3d = (_fc && _fc.t3) ? _fc.t3 : t3;
-  const fitC1d = (_fc && _fc.c1) ? _fc.c1 : (parseInt(document.getElementById('knife1').value)||0);
-  const fitC2d = (_fc && _fc.c2) ? _fc.c2 : (parseInt(document.getElementById('knife2').value)||0);
-  const fitC3d = (_fc && _fc.c3) ? _fc.c3 : (parseInt(document.getElementById('knife3').value)||0);
+  const fitC1d = (_fc && _fc.c1) ? _fc.c1 : 0;
+  const fitC2d = (_fc && _fc.c2) ? _fc.c2 : 0;
+  const fitC3d = (_fc && _fc.c3) ? _fc.c3 : 0;
   // disc 逐刀（与方块面板一致：按切割轴分组、轴内逐刀枚举）
-  const kc1d = parseInt(document.getElementById('knife1').value)||0;
-  const kc2d = parseInt(document.getElementById('knife2').value)||0;
-  const kc3d = parseInt(document.getElementById('knife3').value)||0;
+  const kc1d = _cutsR[0];
+  const kc2d = _cutsR[1];
+  const kc3d = _cutsR[2];
   cd += '<div class="cd-line" style="margin-top:2px"><span class="s">刀厚明细（通用方块 · 按切割轴）：</span><br>';
   var _ds = _discSquareSide, _ax = (discCutDir==='radial'), _d1 = _ds, _d2 = (_ax ? H : _ds), _d3 = (_ax ? _ds : H);
-  var _gbd = (document.getElementById('stockBlock').value||'').trim().split('*').map(Number);
+  var _gbd = _specR.split('*').map(Number);
   cd += '<span class="v">长(L)轴：</span> ';
   cd += (kc1d<1) ? '—' : ('毛坯'+_gbd[0]+'mm ÷ ('+_d1.toFixed(2)+'+'+t1.toFixed(2)+') ≈ '+kc1d+'刀（刀厚'+t1.toFixed(2)+'mm）');
   cd += '<br><span class="v">宽(W)轴：</span> ';
@@ -9514,13 +9926,14 @@ function renderDiscColumn(r, anyScrap, anyBarSlice, anyOther, otherItems, up, qr
   const drf = res.drillFee||0;
   const sgf = res.segCutFee||0;
   const crf = res.coreRecovery||0;
-  const otherSum = chf + grf + shf + drf + sgf + crf;
+  const _sgFee = res.shapeGrindFee || 0;
+  const otherSum = chf + grf + shf + drf + sgf + crf + _sgFee;
   const hasOtherRoute = otherSum > 0.001 || Math.abs(otherSum) > 0.0001;
   const sc = res.scrapPerPiece||0;
   const bsf = res.barSliceFee||0;
   const dsf = res.discSliceFee||0;
-  const blankSpec = r.label === 'stock' ? (document.getElementById('stockBlock').value.trim()) :
-        r.label === 'fit' ? (document.getElementById('fitBlock').value.trim()) : '';
+  const blankSpec = r.blankSpec || (r.label === 'fit' ? (document.getElementById('fitBlock').value.trim()) :
+        r.label === 'customStock' ? (((r.res && r.res.routeSpec) || (r.res && r.res._blkStr)) || '') : '');
   const blankDims = blankSpec ? blankSpec.split('*').map(Number) : [];
 
   let h = '<div style="flex:1;min-width:0">';
@@ -9529,11 +9942,14 @@ function renderDiscColumn(r, anyScrap, anyBarSlice, anyOther, otherItems, up, qr
   h += '<div class="cd-block quote" style="border-left-color:var(--blue-dark)">';
   h += '<div class="cd-title">' + r.title;
   h += '  <span style="font-weight:400;color:var(--sub)">出刀' + r.kt + '刀</span></div>';
+  if (_sgFee > 0) {
+    h += '<div class="cd-line"><span class="s">磨型 ' + (res.grindPasses||1) + ' 道 × ¥' + (_sgFee/(res.grindPasses||1)).toFixed(4) + '/片 = ¥' + _sgFee.toFixed(4) + '</span></div>';
+  }
   if (!r.isCyl && blankDims.length === 3) {
     const _fcc = (r.label === 'fit') ? window.__fitCut : null;
-    const _c1 = (_fcc && _fcc.c1) ? _fcc.c1 : (parseInt(document.getElementById('knife1').value)||0);
-    const _c2 = (_fcc && _fcc.c2) ? _fcc.c2 : (parseInt(document.getElementById('knife2').value)||0);
-    const _c3 = (_fcc && _fcc.c3) ? _fcc.c3 : (parseInt(document.getElementById('knife3').value)||0);
+    const _c1 = (r.cuts && r.cuts[0]) ? r.cuts[0] : ((_fcc && _fcc.c1) ? _fcc.c1 : 0);
+    const _c2 = (r.cuts && r.cuts[1]) ? r.cuts[1] : ((_fcc && _fcc.c2) ? _fcc.c2 : 0);
+    const _c3 = (r.cuts && r.cuts[2]) ? r.cuts[2] : ((_fcc && _fcc.c3) ? _fcc.c3 : 0);
     const _thickStr = (_fcc && _fcc.t1) ? (' 刀厚' + _fcc.t1.toFixed(2)+'/'+_fcc.t2.toFixed(2)+'/'+_fcc.t3.toFixed(2)+'mm') : '';
     h += '<div class="cd-line"><span class="s">毛坯 ' + blankDims[0] + '×' + blankDims[1] + '×' + blankDims[2] +
       ' → 出刀 ' + _c1 + '×' + _c2 + '×' + _c3 + ' = ' + r.kt + '刀/块' + _thickStr + '</span></div>';
@@ -9604,7 +10020,7 @@ function renderDiscColumn(r, anyScrap, anyBarSlice, anyOther, otherItems, up, qr
     h += '<div class="cd-block" style="border-left-color:var(--sub)">';
     h += '<div class="cd-title">其他费用</div>';
     // 倒角
-    var _c3r = (r.label==='fit' && window.__fitCut) ? (window.__fitCut.c3||0) : (parseInt(document.getElementById('knife3').value)||0);
+    var _c3r = (r.label==='fit' && window.__fitCut) ? (window.__fitCut.c3||0) : 0;
     if (hasOtherRoute && chf > 0.0001) h += '<div class="cd-line">倒角费 <span class="r">¥' + chf.toFixed(4) + '</span>（面' + Math.max(_paD,_discH).toFixed(1) + 'mm 取档）</div>';
     else if (otherItems.cha) h += '<div class="cd-line" style="visibility:hidden">倒角费 ¥0.0000</div>';
     // 无心磨
@@ -9631,7 +10047,7 @@ function renderDiscColumn(r, anyScrap, anyBarSlice, anyOther, otherItems, up, qr
   h += '<div class="cd-line">① raw成本 = 净材料 ' + matNet.toFixed(4) + ' + 切片 ' + (res.slicingFee||0).toFixed(4) + ' + 电镀 ' + (res.platingFee||0).toFixed(4) + (hasOtherRoute?' + 其他 ' + otherSum.toFixed(4):'') + ' = <span class="v">¥' + (res.rawCost||0).toFixed(4) + '</span></div>';
   var _lcd = (2 - qr);
   h += '<div class="cd-line">② 合格率成本 = <span class="v">' + (res.rawCost||0).toFixed(4) + '</span> × ' + _lcd.toFixed(2) + '（合格率' + qr + '→损耗系数(2−qr)' + _lcd.toFixed(2) + '）= <span class="r">¥' + (res.yieldCost||0).toFixed(4) + '</span>  <span class="s">（含不良品摊销）</span></div>';
-  h += '<div class="cd-line">③ 利润率加成 = 合格率成本 <span class="v">' + (res.yieldCost||0).toFixed(4) + '</span> × 利润率 ' + pr + ' = <span class="r" style="font-size:15px">¥' + (res.quote||0).toFixed(4) + ' /片</span>  <span class="s">（最终单价）</span></div>';
+  h += '<div class="cd-line">③ 利润加成 = 合格率成本 <span class="v">' + (res.yieldCost||0).toFixed(4) + '</span> × 利润 ' + pr + ' = <span class="r" style="font-size:15px">¥' + (res.quote||0).toFixed(4) + ' /片</span>  <span class="s">（最终单价）</span></div>';
   h += '</div>';
 
   // 报价（单价见成本汇总③，此处仅算总货值）
@@ -9933,11 +10349,12 @@ function buildBlankParams(stock, fit, cyl, platingCoef, slicingCoef, prodVol) {
   if (!stock) { document.getElementById('multiLineStrip').innerHTML = ''; document.getElementById('blankParamsStrip').innerHTML = '<div style="text-align:center;padding:12px;color:var(--sub2)">毛坯对比将在计算后显示</div>'; return; }
   const viewW = window.innerWidth;
   const useCols = (viewW <= 680 && fit) ? 1 : (fit ? 2 : 1);
-  var stockKnife = stock.knifeTotal || 0;
   // [P1P2·20261112] 自定义库存坯时：通用卡显示「实际算价用的自动坯」，不显示用户坯（用户坯见库存坯卡）
   var _su = (typeof window !== 'undefined' && window.__stockBlankUsed) ? window.__stockBlankUsed : null;
-  var _suActive = !!(_su && _su.str && _su.str !== ((document.getElementById('stockBlock')?.value?.trim()) || ''));
-  var stockSpec = _suActive ? _su.str : ((document.getElementById('stockBlock')?.value?.trim()) || '--');
+  var _suActive = !!(_su && _su.str);
+  var stockKnife = _suActive ? (parseInt(_su.kt)||0) : (stock.knifeTotal || 0);
+  // [v5.6.67·显示层回退·闸Tf7gg31] 默认库存坯（64*54*36/34）时 __stockBlankUsed 无值：规格回退读 stockBlock 实际坯（与灵枢 engine_core getStockDisplayMeta 的 fallback 同义），仅展示，不参与算价
+  var stockSpec = _suActive ? _su.str : (document.getElementById('stockBlock').value || '').trim();
   // v5.5.6：圆片利用率改用「首刀切出的方条方块体积」(D+余量)²×h，不再用产品净体积；仅显示用，prodVol 仍用于算价/重量
   let utilVol = prodVol || 0;
   if (shapeMode === 'disc') {
@@ -9958,6 +10375,7 @@ function buildBlankParams(stock, fit, cyl, platingCoef, slicingCoef, prodVol) {
     return (k1 * k2 * k3 * pv) / bv * 100;
   }
 
+  // [v5.6.67·显示层回退·闸Tf7gg31] 默认库存坯时 __stockBlankUsed 无值：三轴出刀回退读 knife1/2/3（与灵枢 engine_core getStockDisplayMeta 的 fallback 同义），仅展示，不参与算价
   const k1 = _suActive ? (parseInt(_su.k1) || 0) : (parseInt(document.getElementById('knife1').value) || 0);
   const k2 = _suActive ? (parseInt(_su.k2) || 0) : (parseInt(document.getElementById('knife2').value) || 0);
   const k3 = _suActive ? (parseInt(_su.k3) || 0) : (parseInt(document.getElementById('knife3').value) || 0);
@@ -10644,6 +11062,11 @@ function _saveTempQuoteNow() {
   const fitKnifeManual1 = document.getElementById('fitKnifeThick1')?.hasAttribute('data-manual') || false;
   const fitKnifeManual2 = document.getElementById('fitKnifeThick2')?.hasAttribute('data-manual') || false;
   const fitKnifeManual3 = document.getElementById('fitKnifeThick3')?.hasAttribute('data-manual') || false;
+  const customKnifeThick1 = routeKnife.customStock[0] == null ? '' : routeKnife.customStock[0];
+  const customKnifeThick2 = routeKnife.customStock[1] == null ? '' : routeKnife.customStock[1];
+  const customKnifeThick3 = routeKnife.customStock[2] == null ? '' : routeKnife.customStock[2];
+  const fitCylKnifeThick = routeKnife.fitCyl == null ? '' : routeKnife.fitCyl;
+  const customCylKnifeThick = routeKnife.customCyl == null ? '' : routeKnife.customCyl;
   const rawInput = document.getElementById('smartInput')?.value || '';
   const knife1Val = document.getElementById('knife1')?.value || '';
   const knife2Val = document.getElementById('knife2')?.value || '';
@@ -10687,6 +11110,8 @@ function _saveTempQuoteNow() {
     knifeManual: knifeManual,
     fitKnifeThick1: fitKnifeThick1, fitKnifeThick2: fitKnifeThick2, fitKnifeThick3: fitKnifeThick3,
     fitKnifeManual1: fitKnifeManual1, fitKnifeManual2: fitKnifeManual2, fitKnifeManual3: fitKnifeManual3,
+    customKnifeThick1: customKnifeThick1, customKnifeThick2: customKnifeThick2, customKnifeThick3: customKnifeThick3,
+    fitCylKnifeThick: fitCylKnifeThick, customCylKnifeThick: customCylKnifeThick,
     rawInput: rawInput,
     // 圆片参数
     discD: typeof _discD !== 'undefined' ? _discD : '',
@@ -11110,8 +11535,8 @@ function renderHistoryList() {
     if (!isNaN(platingVal) && platingVal > 0) details.push('镀层系数 '+platingVal.toFixed(5));
     if (!isNaN(slicingVal) && slicingVal > 0) details.push('切片系数 '+slicingVal.toFixed(5));
     if (settings.qr) details.push('合格率'+(parseFloat(settings.qr)*100).toFixed(0)+'%');
-    const prVal = parseFloat(settings.pr);
-    if (!isNaN(prVal) && prVal > 0) details.push('利润'+((prVal-1)*100).toFixed(0)+'%');
+    const prVal = readPrValue(settings.pr);
+    if (!isNaN(prVal) && prVal > 0) details.push('利润 ×'+prVal.toFixed(2)+'（'+(prVal*100).toFixed(0)+'%）');
     if (!isNaN(chamferVal) && chamferVal > 0) details.push('倒角费 ¥'+chamferVal);
     if (h.totalValue) details.push('总货值 ¥'+parseFloat(h.totalValue).toFixed(2));
     html += '<div>'+details.join(' | ')+'</div>';
@@ -11195,7 +11620,7 @@ function restoreHistory(id) {
     if (h.settings) {
       const s = h.settings;
       if (s.qr) { document.getElementById('stockQualifyRate').value = s.qr; _qrManualOverride = true; updateQrHint('读取历史记录', false); }
-      if (s.pr) document.getElementById('stockProfitRate').value = s.pr;
+      if (s.pr) { var _p=readPrValue(s.pr); if(!isFinite(_p)||_p<=0)_p=1.05; else if(_p<1)_p=1+_p; document.getElementById('stockProfitRate').value=_p; }
       if (s.chamfer) document.getElementById('chamferFee').value = s.chamfer;
       if (s.slicing) { var _scR = document.getElementById('slicingCoef'); _scR.value = s.slicing; _scR.setAttribute('data-manual','1'); }
       // unitPrice / platingCoef 延后到 onGradeChange/onPlatingChange 之后恢复，避免被覆写
@@ -11228,6 +11653,7 @@ function restoreHistory(id) {
     try { onGradeChange(); onPlatingChange(); } catch(e) {}
     // unitPrice / platingCoef 在 onGradeChange/onPlatingChange 之后恢复，避免被默认值覆写
     var _s2 = h.settings || {};
+    if (_s2.pr) { document.getElementById('stockProfitRate').value = readPrValue(_s2.pr); }
     if (_s2.up) document.getElementById('unitPrice').value = _s2.up;
     if (_s2.platingCoef) {
       const _pcEl = document.getElementById('platingCoef');
@@ -11271,6 +11697,8 @@ function restoreHistory(id) {
       try { parseSpec(); autoCalcAndRun(); } catch(e) {}
     }
   } catch(e) { console.error('[autoParse] error:', e.message || e, e.stack); }
+  // 刀厚 v2：先清路线级状态，避免旧记录继承上一单
+  try { resetRouteKnifeState(); } catch(e) {}
   // 忠实还原手改刀厚（须在自动算价之后，否则被自动优化覆盖）；仅非圆片（圆片合适坯固定0.27，手动刀厚无意义）
   try {
     if (shapeMode !== 'disc') {
@@ -11296,6 +11724,19 @@ function restoreHistory(id) {
       : [h.spec, h.grade, h.plating, h.qty].filter(function(x){return x;}).join(' ').replace(/\s+/g,' ').trim();
     var _si = document.getElementById('smartInput');
     if (_si) { _si.value = _sv; try { _si.dispatchEvent(new Event('input', { bubbles: true })); } catch(e2) {} }
+  } catch(e) {}
+  // 刀厚 v2：恢复路线级状态（旧记录无字段则不动）
+  try {
+    var _cv = function(v){ var n = parseFloat(v); return isFinite(n) ? n : null; };
+    if (h.customKnifeThick1 != null || h.customKnifeThick2 != null || h.customKnifeThick3 != null) {
+      routeKnife.customStock = [_cv(h.customKnifeThick1), _cv(h.customKnifeThick2), _cv(h.customKnifeThick3)];
+    }
+    if (h.fitCylKnifeThick != null) routeKnife.fitCyl = _cv(h.fitCylKnifeThick);
+    if (h.customCylKnifeThick != null) routeKnife.customCyl = _cv(h.customCylKnifeThick);
+    if (shapeMode === 'disc') { autoCalcDisc(); calcDiscKnives(); calculateDisc(); }
+    else if (shapeMode === 'tile') { autoFitBlockSilent(); autoCalcKnivesSilent(); calculateTile(); }
+    else { autoFitBlockSilent(); autoCalcKnivesSilent(); calculate(); }
+    if (h.settings && h.settings.pr) { document.getElementById('stockProfitRate').value = readPrValue(h.settings.pr); }
   } catch(e) {}
   hideHistory();
 }
@@ -11579,6 +12020,15 @@ window.showCopyMenu       = showCopyMenu;
 window.backupHistory      = backupHistory;
 window.restoreFromBackup  = restoreFromBackup;
 // 导出为 Excel（CSV 格式）
+function csvCell(v, numeric=false) {
+  const s = (v === null || v === undefined) ? '' : String(v);
+  if (numeric) return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  let out = s;
+  if (/^[=+\-@\t\r]/.test(out)) out = "'" + out;
+  if (/[",\r\n]/.test(out)) out = '"' + out.replace(/"/g, '""') + '"';
+  return out;
+}
+
 function exportHistoryExcel() {
   document.getElementById('exportMenu').style.display = 'none';
   let history = [];
@@ -11591,15 +12041,15 @@ function exportHistoryExcel() {
   history.forEach(h => {
     const s = h.settings || {};
     const quoteRaw = parseFloat((h.quote || '').replace(/[¥,]/g,'')) || 0;
-    const pr = parseFloat(s.pr) || 1.05;
+    const pr = readPrValue(s.pr) || 1.05;
     const 含税单价 = quoteRaw > 0 ? quoteRaw.toFixed(2) : '';
     csv += [
-      h.date || '',
-      prodNameMap[h.shapeMode] || '磁铁',
-      (h.spec || '').replace(/ mm$/,'').replace(/H/g,''),
-      h.grade || '',
-      h.plating || '',
-      含税单价,
+      csvCell(h.date || ''),
+      csvCell(prodNameMap[h.shapeMode] || '磁铁'),
+      csvCell((h.spec || '').replace(/ mm$/,'').replace(/H/g,'')),
+      csvCell(h.grade || ''),
+      csvCell(h.plating || ''),
+      csvCell(含税单价, true),
     ].join(',') + '\n';
   });
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
@@ -11617,7 +12067,7 @@ function exportToCSV() {
   if (history.length === 0) { showToast('没有报价记录可导出','error'); return; }
   const BOM = '\uFEFF';
   const shapeMap = {block:'方块',tile:'瓦片',irregular:'异形',disc:'圆片'};
-  const header = '日期,形状,规格,牌号,镀层,材料费,切片费,电镀费,倒角费,加工费,余料扣减,raw成本,合格率,合格率成本,利润率,含税单价,下单量,总价,工装费\n';
+  const header = '日期,形状,规格,牌号,镀层,材料费,切片费,电镀费,倒角费,加工费,余料扣减,raw成本,合格率,合格率成本,利润,含税单价,下单量,总价,工装费\n';
   let csv = BOM + header;
   history.forEach(h => {
     const s = h.settings || {};
@@ -11631,32 +12081,32 @@ function exportToCSV() {
     const raw = mat + slice + plate + chamfer + pfTotal - scrap;
     const qr = parseFloat(s.qr) || 0.95;
     const yieldCost = raw / qr;
-    const pr = parseFloat(s.pr) || 1.05;
+    const pr = readPrValue(s.pr) || 1.05;
     // P0修复: 改用已正确存档的 h.quote/h.qty/h.totalValue，不再从残缺settings重算
     const quote = parseFloat(String(h.quote).replace(/[¥,]/g,'')) || yieldCost * pr;
     const oq = parseInt(h.qty) || 20000;
     const totalVal = parseFloat(String(h.totalValue).replace(/[¥,]/g,'')) || quote * oq;
     const fixture = parseFloat(s.fixture) || 0;
     csv += [
-      h.date || '',
-      shapeMap[h.shapeMode] || '磁铁',
-      (h.spec || '').replace(/ mm$/,'').replace(/H/g,''),
-      h.grade || '',
-      h.plating || '',
-      mat.toFixed(4),
-      slice.toFixed(4),
-      plate.toFixed(4),
-      chamfer.toFixed(4),
-      pfTotal.toFixed(4),
-      scrap.toFixed(4),
-      raw.toFixed(4),
-      qr.toFixed(2),
-      yieldCost.toFixed(4),
-      pr.toFixed(2),
-      quote.toFixed(4),
-      oq,
-      totalVal.toFixed(2),
-      fixture.toFixed(2),
+      csvCell(h.date || ''),
+      csvCell(shapeMap[h.shapeMode] || '磁铁'),
+      csvCell((h.spec || '').replace(/ mm$/,'').replace(/H/g,'')),
+      csvCell(h.grade || ''),
+      csvCell(h.plating || ''),
+      csvCell(mat.toFixed(4), true),
+      csvCell(slice.toFixed(4), true),
+      csvCell(plate.toFixed(4), true),
+      csvCell(chamfer.toFixed(4), true),
+      csvCell(pfTotal.toFixed(4), true),
+      csvCell(scrap.toFixed(4), true),
+      csvCell(raw.toFixed(4), true),
+      csvCell(qr.toFixed(2), true),
+      csvCell(yieldCost.toFixed(4), true),
+      csvCell(pr.toFixed(2), true),
+      csvCell(quote.toFixed(4), true),
+      csvCell(oq, true),
+      csvCell(totalVal.toFixed(2), true),
+      csvCell(fixture.toFixed(2), true),
     ].join(',') + '\n';
   });
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
@@ -11690,7 +12140,7 @@ function exportHistoryPDF() {
       }
     });
     const quote = parseFloat((h.quote || '').replace(/[¥,]/g,'')) || 0;
-    const pr = parseFloat(s.pr) || 1.05;
+    const pr = readPrValue(s.pr) || 1.05;
     const cost = pr > 0 ? (quote / pr).toFixed(2) : '';
     rows += '<tr>' +
       '<td>'+h.date+'</td><td>'+ (modeMap[h.shapeMode]||'') +'</td><td>'+h.spec+'</td>' +
@@ -11717,7 +12167,7 @@ function exportHistoryPDF() {
 <div class="sub">导出时间：${new Date().toLocaleString('zh-CN')} · 共 ${history.length} 条</div>
 <table><thead><tr>
 <th>日期</th><th>形状</th><th>规格</th><th>牌号</th><th>镀层</th><th>数量</th>
-<th>含税单价</th><th>总货值</th><th>合格率成本</th><th>合格率</th><th>利润率</th>
+<th>含税单价</th><th>总货值</th><th>合格率成本</th><th>合格率</th><th>利润</th>
 <th>加工费</th>
 </tr></thead><tbody>${rows}</tbody></table>
 <script>window.print();<\/script></body></html>`;
@@ -11859,7 +12309,7 @@ function buildSingleQuoteSheet(title, meta, cost){
     {label:'牌号', v:meta.grade||''},
     {label:'镀层', v:meta.plating||''},
     {label:'合格率', v:(meta.qr!=null&&meta.qr!=='')?_xlsNum(meta.qr):''},
-    {label:'利润率', v:(meta.pr!=null&&meta.pr!=='')?_xlsNum(meta.pr):''},
+    {label:'利润', v:(meta.pr!=null&&meta.pr!=='')?_xlsNum(meta.pr):''},
     {label:'下单量(片)', v:(meta.oq!=null&&meta.oq!=='')?_xlsNum(meta.oq):''},
     {label:'工装费(元)', v:(meta.ff!=null&&meta.ff!=='')?_xlsNum(meta.ff):''},
     {label:'记录日期', v:meta.date||''},
@@ -11917,7 +12367,7 @@ function buildDiscRouteRows(sheetName, mode, now, discData){
     {label:'镀层', v:m.plating||''},
     {label:'性能单价(元/KG)', v:_xlsNum(m.unitPrice), t:'n'},
     {label:'合格率', v:_xlsNum(m.qr), t:'n'},
-    {label:'利润率', v:_xlsNum(m.pr), t:'n'},
+    {label:'利润', v:_xlsNum(m.pr), t:'n'},
     {label:'下单量(片)', v:_xlsNum(m.oq), t:'n'},
     {label:'工装费(元)', v:_xlsNum(m.ff), t:'n'},
     {label:'', v:''}
@@ -12120,7 +12570,7 @@ function exportSelectedDetailExcel(){
     if (!c){ skipped++; return; } // 旧记录无明细，跳过
     var s = h.settings || {};
     var qr = parseFloat(s.qr)||0;
-    var pr = parseFloat(s.pr)||0;
+    var pr = readPrValue(s.pr)||0;
     var oq = parseFloat(h.qty)||0;
     var ff = parseFloat(s.ff)||0;
     var shapeName = shapeMap[h.shapeMode]||h.shapeMode||'磁铁';
@@ -12270,7 +12720,7 @@ function quoteFromHistory(id) {
   for (const [k,v] of Object.entries(pfKeys)) { if (h.pf && h.pf[k]) pfList.push(v); }
 
   // 合格率成本 = 含税单价 / 利润率
-  const cost = (parseFloat((h.quote || '').replace('¥','')) || 0) / (parseFloat(s.pr) || 1.05);
+  const cost = (parseFloat((h.quote || '').replace('¥','')) || 0) / (readPrValue(s.pr) || 1.05);
   
   let text = new Date().toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}) + '\n';
   text += '日期\t形状\t规格\t牌号\t镀层\t数量\t合格率成本\t倒角费\t工装费\n';
@@ -12303,20 +12753,7 @@ function quoteFromHistory(id) {
 }
 
 function confirmClearHistory() {
-  var pwd = document.getElementById('clearPwd');
-  var btn = document.getElementById('btnClearHistory');
-  // 第一次点击：显示密码框
-  if (pwd.style.display === 'none') {
-    pwd.style.display = ''; pwd.value = ''; pwd.focus(); return;
-  }
-  // 校验密码（v5.5.94：输错给toast提示，不再静默隐藏）
-  if (pwd.value !== '123456') {
-    showToast('密码错误，无法清空历史', 'error');
-    pwd.value = ''; pwd.focus();
-    return;
-  }
-  // 密码正确：用showConfirm二次确认（替代脆弱的500ms双击）
-  pwd.style.display = 'none'; pwd.value = '';
+  // 08：客户端伪密码已移除；保留二次确认 + 清空前自动备份。
   showConfirm('确定清空全部历史记录？清空前会自动备份到本地。', function() {
     try {
       // 清空前自动备份（v5.5.94）
@@ -12494,8 +12931,10 @@ function runSmokeTest() {
 
     prEl.value='200'; sanitizeProfitRate('stockProfitRate');
     var prAfter=parseFloat(prEl.value);
-    if(prAfter<=100) ok('sanitize PR 200→'+prAfter+' (clamp<=100)');
-    else err('sanitize PR 200 未clamp 实际'+prAfter);
+    if(prAfter===200) ok('sanitize PR 200→'+prAfter+' (no cap)');
+    else err('sanitize PR 200 未保持 实际'+prAfter);
+    if(clampPrVar(25)===25) ok('clampPrVar 25=25'); else err('clampPrVar 25 错');
+    if(clampPrVar(0.2)===1.2) ok('clampPrVar 0.2=1.2'); else err('clampPrVar 0.2 错');
 
     // unitPrice 边界：0→重置为牌号默认价（≥100）
     var upEl=document.getElementById('unitPrice');
@@ -13271,7 +13710,7 @@ const _TUTORIAL_HTML = `
   </div>
   <div class="step">
     <div class="step-num">2</div>
-    <div class="step-body"><h3>改利润</h3><p>加：<span class="chip">利润率1.05</span>（1.05=加5%利润，客户对价格敏感就写小一点）</p></div>
+    <div class="step-body"><h3>改利润</h3><p>加：<span class="chip">利润1.05</span>（1.05=加5%利润，客户对价格敏感就写小一点）</p></div>
   </div>
   <div class="step">
     <div class="step-num">3</div>
@@ -13281,7 +13720,7 @@ const _TUTORIAL_HTML = `
     <div class="step-num">4</div>
     <div class="step-body"><h3>加工装费</h3><p>加：<span class="chip">工装费500</span>（做模具要额外收费时用）</p></div>
   </div>
-  <div class="copy-box">20*10*2 N52 NI ×20000 材料价330 利润率1.05 合格率0.9 工装费500</div>
+  <div class="copy-box">20*10*2 N52 NI ×20000 材料价330 利润1.05 合格率0.9 工装费500</div>
 </div>
 
 <!-- ===== 加工费 ===== -->
@@ -13439,7 +13878,7 @@ const _TUTORIAL_HTML = `
     <tr><td>⑤</td><td>加工费</td><td>磨型/颗粒磨/精雕/打孔 等，每种单独算</td></tr>
     <tr><td>⑥</td><td>合计 → 成本</td><td>①+②+③+④+⑤ = 单片材料成本</td></tr>
     <tr><td>⑦</td><td>× 合格率系数</td><td>成本 × (2 − 合格率) = 合格率成本（含损耗）</td></tr>
-    <tr><td>⑧</td><td>× 利润率</td><td>实际成本 × 利润率 = 含税单价</td></tr>
+    <tr><td>⑧</td><td>× 利润</td><td>实际成本 × 利润 = 含税单价</td></tr>
     <tr><td>⑨</td><td>× 数量 + 工装费</td><td>单价 × 下单数量 + 工装费 = 总货值</td></tr>
   </table>
   <div class="tip" style="margin-top:12px"><strong>电镀费：</strong>面积超阈值会×2（NI/ZN/钝化/化学镍/黑镍&gt;1000mm²；黑环氧/铬等不翻倍）；轴&gt;30mm 再加轴30专用系数（优先级：手动填写 &gt; 面积翻倍 &gt; 轴30系数 &gt; 基准）。工具自动判断，你不用管。</div>
@@ -13641,8 +14080,8 @@ const _TUTORIAL_HTML = `
     <div class="a">A：不在。数据存在浏览器本地。换电脑前记得点"备份"导出文件，新电脑上点"恢复"导入。</div>
   </div>
   <div class="faq-item">
-    <div class="q">Q：默认的N52/NI/合格率/利润率能不能改？</div>
-    <div class="a">A：每次输入时写上你要的值就行，比如 <span class="chip">N42 ZN 合格率0.85 利润率1.03</span>。工具优先用你写的。</div>
+    <div class="q">Q：默认的N52/NI/合格率/利润能不能改？</div>
+    <div class="a">A：每次输入时写上你要的值就行，比如 <span class="chip">N42 ZN 合格率0.85 利润1.03</span>。工具优先用你写的。</div>
   </div>
 </div>
 
@@ -13656,6 +14095,13 @@ const _TUTORIAL_HTML = `
       <h2><svg class="ic" aria-hidden="true"><use href="#ic-refresh"/></svg><span>2026-08 迭代精选</span></h2>
       <table>
 <tr><th>版本</th><th>更新亮点</th></tr>
+            <tr><td>v5.6.67</td><td>毛坯利用率卡显示层回退（2026-12-09，闸 Tf7gg31，<b>算价零改动</b>）：默认库存坯 <code>64*54*36/34</code> 时 <code>__stockBlankUsed</code> 无值，通用毛坯卡规格改回退读 <code>stockBlock</code> 实际坯、三轴出刀改回退读 <code>knife1/2/3</code>（与灵枢 engine_core <code>getStockDisplayMeta</code> 的 fallback 同义），消除「无法排刀／产品尺寸超过毛坯」误报与 <code>Wundefined/Hundefined</code>；例：方块 10*5*5 通用坯显示 64*54*34mm / 330 刀；五条路线 quote／刀数／刀厚逐字不变，负样本（超限 70*40*30）仍报「无法排刀」。</td></tr>
+            <tr><td>v5.6.66</td><td>UI 美化完善（2026-12-09，闸 Tf6a36i，<b>算价零改动</b>）：1) 主色 <code>--blue</code> 由 <code>#6699cc</code> 调深为 <code>#395886</code>，白底对比度 <b>2.79:1 → 7.11:1</b>，同步 <code>--blue-dark</code>／<code>--blue-bg</code>／<code>--blue-ring</code>；2) 新版 UI 变量 <code>--ui-blue</code> 由 <code>#5f8fc2</code> 调为 <code>#395886</code>，选中态白字 <b>3.39:1 → 7.11:1</b>；3) 全局圆角 <code>--radius</code> 6px→8px（对齐既有硬编码主流值，6px 元素由 64 处降至 8 处）；4) 牌号选中态价格白字透明度 .6→.92；5) 尺寸分隔符 <code>.sep</code> <code>#ccc</code>→<code>#6b7280</code>；6) toast 警告色 <code>#b87333</code>→<code>#8a5626</code>。<b>对拍方块／圆片／圆环三形状，改前改后报价逐字一致</b>；375／430／768 三尺寸无横向溢出；同算价状态文字对比度不达标由 95 处降至 8 处（28%→2%）。</td></tr>
+            <tr><td>v5.6.65</td><td>UI 轻度美化（2026-12-09，闸 Tf4w7yi，<b>算价零改动</b>）：1) 辅助文字色 <code>--sub2</code> 由 <code>#bbb</code> 调深为 <code>#6b7280</code>，白底对比度 1.71:1 → 4.83:1，修复「清空全部／历史日期／"估"徽标」等 58 处辅助文字看不清；2) 牌号价格小字 <code>.grade-chip .gp</code> 由 10px 调整为 12px（L326／L1011 两处重复定义）。纯样式层，HTML 结构、JS 逻辑、算价公式与五条路线零改动；已对拍「20*10*2 N52 NI 500片」，改前改后通用毛坯 ¥1.6780／总货值 ¥839.02、合适毛坯 ¥1.5618／¥780.91 逐字一致。</td></tr>
+            <tr><td>v5.6.64</td><td>发布批次（2026-12-05，默认路径不变）：QR 合格率配置 base 设为 0.90 时，0/空值回落取配置值 0.90（原先固定回落 0.95）；产品 sanitize+clamp 与引擎 raw 四点同步；版本三处同步。</td></tr>
+            <tr><td>v5.6.63</td><td>发布批次（2026-12-04，<b>算价零改动</b>）：F03 切片费/切条费无值提示转正；P3 清理（quote.js 换行归一、隐藏提示清空、孔上限文案统一）；版本三处同步。</td></tr>
+            <tr><td>v5.6.62</td><td>利润单一口径（2026-12-03）：只认“利润1.x”倍率；0.x/利润率/毛利/% 报错；利润25 不设上限、不钳10；结果条按 pr*100 显示总倍数；算价公式未改。</td></tr>
+<tr><td>v5.6.61</td><td>CSV 导出注入修复（2026-12-01，<b>算价零改动</b>）：新增 csvCell，仅改 exportHistoryExcel/exportToCSV/exportPriceHistoryCSV；文本字段公式前缀 + RFC4180 引号，数值字段不加前缀；三条导出分别真实下载验证。</td></tr>
             <tr><td>v5.6.60</td><td>质量收尾（2026-11-12，<b>算价零改动</b>）：① 新增一键质量闸（语法/版本/黄金/回归/提示词冒烟）；② 提示词示例审计 11 条全部可解析；③ 线上巡检与灵枢 API 冒烟脚本；④ 823 两条异常样本说明；⑤ 10 个旧版本副本归档（校验 sha256）；⑥ 本地一键启动脚本与说明；⑦ 更新日志历史瓦片口径注。</td></tr>
             <tr><td>v5.6.59</td><td>提示词统一（2026-11-12，<b>算价零改动</b>）：① 瓦片格式提示改成正确顺序 R外*R内*长*弦*壁，并补进所有“没认出规格”的示例；② 电镀/切片/通用坯/总重/利润率/无心磨等警告全部改大白话，去掉“系数/出刀数”这类内部词；③ 修掉警告互相覆盖：装不下改用合适毛坯的说明不会再被通用警告盖掉；④ 瓦片/异形自动勾磨型首次提示；⑤ 合格率提示补最终值，同时写损耗+合格率时明确“以合格率优先”；⑥ 少写 R 的提示只在底部条出现，去掉警告区重复。</td></tr>
             <tr><td>v5.6.58</td><td>少 R 提示挪到显眼处（2026-11-12）：把「识别串疑似瓦片、少写了一个 R」的提示从警告区**同时显示到底部智能提示条**（利用率对比条最上方，红色加粗），不用再往上看；识别与算价仍不变。</td></tr>
@@ -14466,7 +14912,7 @@ window._renderSsCosts   = _renderSsCosts;   // 阶段3 去重新增（3E）
   _jb('id', 'platingDimH', 0, 'change', function(event){ autoCalcAndRun() });
   _jb('id', 'stockQualifyRate', 0, 'change', function(event){ _qrManualOverride=true;updateQrHint('手动填的合格率，自动调整已暂停',false);sanitizeQualifyRate('stockQualifyRate');calculate() });
   _jb('data-page-node-id', 'urCTFPKABkkniYOxFRauTZ', 0, 'click', function(event){ openQRSettings() });
-  _jb('id', 'stockProfitRate', 0, 'change', function(event){ sanitizeProfitRate('stockProfitRate');calculate() });
+  _jb('id', 'stockProfitRate', 0, 'change', function(event){ var r=sanitizeProfitRate('stockProfitRate'); if(!r.ok){ clearResults('请修正利润'); clearCalcDetail(); showProfitError(r.error); var _sr=document.getElementById('smartResult'); if(_sr){_sr.style.display='none'; _sr.innerHTML='';} return; } var _si=parseProfitCommand(document.getElementById('smartInput').value); window.__profitError=_si.error||null; if(window.__profitError){clearResults('请修正利润');clearCalcDetail();showProfitError(window.__profitError);return;} calculate() });
   _jb('id', 'stockFixtureFee', 0, 'change', function(event){ calculate() });
   _jb('id', 'chamferFee', 0, 'input', function(event){ if(typeof _lastOverrides==='object')_lastOverrides.cfAuto=0 });
   _jb('id', 'chamferFee', 0, 'change', function(event){ calculate() });
@@ -14568,7 +15014,6 @@ window._renderSsCosts   = _renderSsCosts;   // 阶段3 去重新增（3E）
   _jb('data-page-node-id', 'D7Z8y5tR6TE1PiEWt4OzU5', 0, 'mouseenter', function(event){ this.style.background='var(--blue-bg)';this.style.color='var(--blue)' });
   _jb('data-page-node-id', 'D7Z8y5tR6TE1PiEWt4OzU5', 0, 'mouseleave', function(event){ this.style.background='#E8F0FE';this.style.color='#1F3864' });
   _jb('id', 'btnClearHistory', 0, 'click', function(event){ confirmClearHistory() });
-  _jb('id', 'clearPwd', 0, 'keydown', function(event){ if(event.key==='Enter')confirmClearHistory() });
   _jb('data-page-node-id', 'OLoPDc78m5JAPh2NtGeeRN', 0, 'click', function(event){ hideHistory() });
   _jb('id', 'cloudSyncModal', 0, 'click', function(event){ if(event.target===this)hideCloudSyncModal() });
   _jb('data-page-node-id', 'cUbDrMcvWQXxqtp9Q7McFU', 0, 'click', function(event){ cloudSaveKey() });
